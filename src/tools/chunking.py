@@ -15,7 +15,6 @@ load_dotenv()
 '''
     클래스 정의 : 텍스트를 분할하지 않는 전략 클래스
 '''
-
 class NoopTextSplitter:
     def split_text(self, text: str) -> List[str]:
         return [text]
@@ -46,12 +45,14 @@ class NoopTextSplitter:
             OpenAIEmbeddings 사용하여 각 문장을 벡터로 변환
             OpenAIEmbeddings 외에 다른 전략 사용 (파라미터 확인)
         
-        chnks_book_data :
+        chunks_book_data :
             정의 : 도서 데이터를 입력받아, 타입별로 청킹하여 조각 리스트로 반환
             base_metadata : 해당 데이터는 청킹 전략을 사용하지 않음
+            
+        chunks_user_question: 
+            사용자 질문을 no_split 전략으로 처리하여 임베딩용 텍스트로 변환
         
 '''
-
 class BookChunkingStrategy:
     
     def __init__(self):
@@ -83,13 +84,16 @@ class BookChunkingStrategy:
         
         chunks = []
         
-        # 실제 컬럼으로 고치기
+        # 임베딩할 컬럼
         base_metadata = {
-            'isbn': book_data.get('id'),
-            'title': book_data.get('title'),
-            'author': book_data.get('author'),
-            'genre': book_data.get('genre'),
-            'publication_year': book_data.get('publication_year')
+            'isbn': book_data.get('book_isbn'),
+            'title': book_data.get('book_title'),
+            'author': book_data.get('book_author'),
+            'category': book_data.get('book_category'),
+            'pubDate': book_data.get('book_pub_date'),
+            'priceSales': book_data.get('book_price_salse'),
+            'bestRank': book_data.get('book_best_rank'),
+            'stock': book_data.get('book_stock')
         }
         
         if book_data.get('description'):
@@ -119,42 +123,20 @@ class BookChunkingStrategy:
                 
         return chunks
     
-# 실행되는 예제
-if __name__ == "__main__":
-     # 도서 데이터 예시
-    book_data = {
-        'id': '9788956746425',
-        'title': '혼자 공부하는 파이썬',
-        'author': '윤인성',
-        'genre': '컴퓨터/IT',
-        'publication_year': 2024,
-        'description': '챗GPT를 시작으로 펼쳐진 생성 AI 시대에 맞춰 설명과 예제를 다듬고, 최신 경향과 심화 내용을 보충했다. 또한 이번 개정 2판도 50만 코딩 유튜버인 조코딩과 협업을 통해 유튜브 동영상을 제공해 파이썬을 더 쉽게 공부할 수 있다.'
-    }
-    
-    # 청킹 전략 인스턴스 생성
-    chunking_strategy = BookChunkingStrategy()
-    
-    # RecursiveCharacterTextSplitter 사용
-    recursive_chunks = chunking_strategy.chunks_book_data(book_data, use_semantic=False)
-    print("=== Recursive Chunking ===")
-    for chunk in recursive_chunks:
-        print(f"청크 {chunk['chunk_index']}: {chunk['text']}")
-        print(f"청크 길이 {len(chunk['text'])}")
-        print(f"전략: {chunk['chunking_strategy']}")
-        print("-" * 50)
-    
-    # Semantic Chunking 사용
-    semantic_chunks = chunking_strategy.chunks_book_data(book_data, use_semantic=True)
-    print("\n=== Semantic Chunking ===")
-    for chunk in semantic_chunks:
-        print(f"청크 {chunk['chunk_index']}: {chunk['text']}")
-        print(f"전략: {chunk['chunking_strategy']}")
-        print("-" * 50)
-
-    # No Split 사용
-    no_split_chunks = chunking_strategy.chunks_book_data(book_data, no_split=True)
-    print("\n=== No Split Chunking ===")
-    for chunk in no_split_chunks:
-        print(f"청크 {chunk['chunk_index']}: {chunk['text']}")
-        print(f"전략: {chunk['chunking_strategy']}")
-        print("-" * 50)
+    def chunks_user_question(self, question: str, user_id: str = None) -> List[Dict[str, Any]]:
+        
+        chunks = []
+        
+        splitter = self.strategies['no_split']
+        question_chunks = splitter.split_text(question)
+        
+        for i, chunk in enumerate(question_chunks):
+            chunks.append({
+                'text': chunk,
+                'content_type': 'user_question',
+                'chunking_strategy': 'no_split',
+                'chunk_index': i,
+                'user_id': user_id
+            })
+            
+        return chunks
