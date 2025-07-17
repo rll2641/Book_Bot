@@ -1,2 +1,6 @@
 .venv
 .DS_Store
+.env
+.python-version
+__pycache__/
+.requirements.txt

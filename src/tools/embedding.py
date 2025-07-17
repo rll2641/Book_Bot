@@ -14,26 +14,27 @@ load_dotenv()
 
 '''
     추상 클래스 정의 : 임베딩 전략
+    메서드 정의 : 
+        embed_text : 단일 텍스트를 임베딩
+        embed_batch : 배치 텍스트를 임베딩
+        get_dimension : 임베딩 차원 반환
+        get_model_name : 모델명 반환
 '''
 class EmbeddingStrategy(ABC):
     @abstractmethod
     def embed_text(self, text: str) -> List[float]:
-        """단일 텍스트를 임베딩"""
         pass
     
     @abstractmethod
     def embed_batch(self, texts: List[str]) -> List[List[float]]:
-        """배치 텍스트를 임베딩"""
         pass
     
     @abstractmethod
     def get_dimension(self) -> int:
-        """임베딩 차원 반환"""
         pass
     
     @abstractmethod
     def get_model_name(self) -> str:
-        """모델명 반환"""
         pass
     
 '''
