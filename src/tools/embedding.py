@@ -86,6 +86,13 @@ class DescriptionEmbeddingStrategy(BaseEmbeddingStrategy):
     def get_dimension(self) -> int:
         return 1024
     
+class QuestionEmbeddingStrategy(BaseEmbeddingStrategy):
+    def __init__(self):
+        super().__init__(model_name="intfloat/multilingual-e5-large-instruct")
+
+    def get_dimension(self) -> int:
+        return 1024
+    
 '''
     임베딩 전략 매니저 클래스
     
@@ -100,48 +107,78 @@ class BookEmbeddingManager:
     def __init__(self):
         self.strategies = {
             'metadata': MetaDataEmbeddingStrategy(),      
-            'description': DescriptionEmbeddingStrategy() 
+            'description': DescriptionEmbeddingStrategy(),
+            'user_question': QuestionEmbeddingStrategy()
         }
         
     def get_strategy(self, content_type: str) -> EmbeddingStrategy:
         if content_type == 'description':
             return self.strategies['description']
-        else:
+        elif content_type == 'metadata':
             return self.strategies['metadata']
+        else:
+            return self.strategies['user_question']
     
     def embed_chunks(self, chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        strategy_groups = {
-            'metadata': [],
-            'description': []
+        # 전략별로 청크 그룹화
+        single_embed_groups = {
+            'description': [],
+            'user_question': []
+        }
+        batch_embed_groups = {
+            'metadata': []
         }
         
+        # 청크를 content_type에 따라 분류
         for i, chunk in enumerate(chunks):
             content_type = chunk.get('content_type', 'metadata')
-            strategy_key = 'description' if content_type == 'description' else 'metadata'
-            strategy_groups[strategy_key].append((i, chunk))
+            
+            if content_type in ['description', 'user_question']:
+                single_embed_groups[content_type].append((i, chunk))
+            else:
+                batch_embed_groups['metadata'].append((i, chunk))
         
-        for strategy_key, group in strategy_groups.items():
+        # 단일 임베딩 처리
+        for strategy_key, group in single_embed_groups.items():
+            if not group:
+                continue
+                
+            strategy = self.strategies[strategy_key]
+            
+            for original_idx, chunk in group:
+                # 단일 텍스트 임베딩
+                embedding = strategy.embed_text(chunk['text'])
+                chunks[original_idx]['embedding'] = embedding
+                chunks[original_idx]['embedding_model'] = strategy.get_model_name()
+                chunks[original_idx]['embedding_dimension'] = strategy.get_dimension()
+                chunks[original_idx]['embedding_type'] = 'single'
+        
+        # 배치 임베딩 처리
+        for strategy_key, group in batch_embed_groups.items():
             if not group:
                 continue
                 
             strategy = self.strategies[strategy_key]
             texts = [chunk['text'] for _, chunk in group]
             
+            # 배치 텍스트 임베딩
             embeddings = strategy.embed_batch(texts)
             
             for (original_idx, chunk), embedding in zip(group, embeddings):
                 chunks[original_idx]['embedding'] = embedding
                 chunks[original_idx]['embedding_model'] = strategy.get_model_name()
                 chunks[original_idx]['embedding_dimension'] = strategy.get_dimension()
+                chunks[original_idx]['embedding_type'] = 'batch'
         
         return chunks
     
+    # 개별 필드 임베딩 (title, author, category 따로 임베딩 현재 사용하지 않음, 추후 사용할 수 있으니 보류)
     def embed_metadata_separated(self, metadata: Dict[str, Any]) -> Dict[str, List[float]]:
         metadata_embeddings = {}
         strategy = self.strategies['metadata']
         
         # 개별 필드 임베딩
-        fields_to_embed = ['title', 'author', 'genre']
+        fields_to_embed = ['title', 'author', 'category']
         for field in fields_to_embed:
             if metadata.get(field):
                 metadata_embeddings[field] = strategy.embed_text(metadata[field])
@@ -152,74 +189,3 @@ class BookEmbeddingManager:
             metadata_embeddings['embedding_dimension'] = strategy.get_dimension()
         
         return metadata_embeddings
-    
-    def embed_book_complete(self, chunks: List[Dict[str, Any]], 
-                           metadata: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-
-        embedded_chunks = self.embed_chunks(chunks)
-        
-        embedded_metadata = self.embed_metadata_separated(metadata)
-        
-        return embedded_chunks, embedded_metadata
-    
-# 실행 예제
-if __name__ == "__main__":
-    # 도서 데이터 예시
-    book_data = {
-        'id': '9788956746425',
-        'title': '혼자 공부하는 파이썬',
-        'author': '윤인성',
-        'genre': '컴퓨터/IT',
-        'publication_year': 2024,
-        'description': '챗GPT를 시작으로 펼쳐진 생성 AI 시대에 맞춰 설명과 예제를 다듬고, 최신 경향과 심화 내용을 보충했다. 또한 이번 개정 2판도 50만 코딩 유튜버인 조코딩과 협업을 통해 유튜브 동영상을 제공해 파이썬을 더 쉽게 공부할 수 있다.'
-    }
-    
-    # 예시 청크 데이터
-    chunks = [
-        {
-            'text': '챗GPT를 시작으로 펼쳐진 생성 AI 시대에 맞춰 설명과 예제를 다듬고, 최신 경향과 심화 내용을 보충했다.',
-            'content_type': 'description',
-            'chunk_index': 0,
-            'book_id': '9788956746425',
-            'title': '혼자 공부하는 파이썬',
-            'author': '윤인성'
-        },
-        {
-            'text': '또한 이번 개정 2판도 50만 코딩 유튜버인 조코딩과 협업을 통해 유튜브 동영상을 제공해 파이썬을 더 쉽게 공부할 수 있다.',
-            'content_type': 'description',
-            'chunk_index': 1,
-            'book_id': '9788956746425',
-            'title': '혼자 공부하는 파이썬',
-            'author': '윤인성'
-        }
-    ]
-    
-    metadata = {
-        'book_id': '9788956746425',
-        'title': '혼자 공부하는 파이썬',
-        'author': '윤인성',
-        'genre': '컴퓨터/IT',
-        'publication_year': 2024
-    }
-    
-    # 임베딩 매니저 생성
-    embedding_manager = BookEmbeddingManager()
-    
-    # 전체 임베딩 처리
-    embedded_chunks, embedded_metadata = embedding_manager.embed_book_complete(chunks, metadata)
-    
-    print("=== 청크 임베딩 결과 ===")
-    for chunk in embedded_chunks:
-        print(f"청크 {chunk['chunk_index']}: {chunk['text'][:50]}...")
-        print(f"임베딩 모델: {chunk['embedding_model']}")
-        print(f"임베딩 차원: {chunk['embedding_dimension']}")
-        print(f"임베딩 벡터 (처음 5개): {chunk['embedding'][:5]}")
-        print("-" * 50)
-    
-    print("\n=== 메타데이터 임베딩 결과 ===")
-    for field, value in embedded_metadata.items():
-        if field not in ['embedding_model', 'embedding_dimension']:
-            print(f"{field}: {value[:5]}... (차원: {len(value)})")
-    
-    print(f"\n메타데이터 임베딩 모델: {embedded_metadata.get('embedding_model')}")
-    print(f"메타데이터 임베딩 차원: {embedded_metadata.get('embedding_dimension')}")
