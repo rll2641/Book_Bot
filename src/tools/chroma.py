@@ -3,6 +3,14 @@ import logging
 import chromadb
 from chromadb.api.models.Collection import Collection
 
+'''
+    클래스 정의 : 크로마 연결 및 콜렉션 생성, 삭제 관리
+    메서드 정의 : 
+        _create_client : 크로마 연결 객체 생성
+        _create_collection : 콜렉션 생성
+        _get_collection : 존재하는 콜렉션 가져오기
+        delete_collection : 콜렉션 삭제
+'''
 class ChromaDBManafer:
     
     def __init__(self, ssl: bool = False):
@@ -71,6 +79,3 @@ class ChromaDBManafer:
             self.logger.info(f"컬렉션 삭제 완료! {collection_name}")
         except Exception as e:
             self.logger.warning(f"컬렉션 삭제 중 오류 발생! {e}")
-    
-    
-        
