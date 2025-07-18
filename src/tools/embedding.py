@@ -38,10 +38,8 @@ class EmbeddingStrategy(ABC):
         pass
     
 '''
-    구체적 임베딩 전략 구현
-    
-    클래스 정의 : 
-        메타데이터 임베딩 전략
+    클래스 정의 :
+        추상 클래스 구현체 
     메서드 정의 : 
         embed_text : 단일 텍스트 문자를 임베딩 -> 단일 임베딩 벡터
         embed_batch : 문자열 리스트를 임베딩 -> 임베딩 벡터들의 리스트
@@ -69,7 +67,7 @@ class BaseEmbeddingStrategy(EmbeddingStrategy):
 
 '''
     클래스 정의 :
-        각 모델에 맞는 차원 삽입
+        구체적인 구현체, 각 모델에 맞는 차원 삽입
 '''
 class MetaDataEmbeddingStrategy(BaseEmbeddingStrategy):
     def __init__(self):
