@@ -8,6 +8,7 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_experimental.text_splitter import SemanticChunker
 from langchain_openai.embeddings import OpenAIEmbeddings
 from dotenv import load_dotenv
+import logging
 import os
 
 load_dotenv()
@@ -62,6 +63,8 @@ class BookChunkingStrategy:
             'no_split' : NoopTextSplitter()
         }
         
+        self.logger = logging.getLogger(__name__)
+        
     def get_splitter(self, content_type: str) -> Union[RecursiveCharacterTextSplitter,
                                                        SemanticChunker, NoopTextSplitter]:
         return self.strategies.get(content_type, self.strategies['no_split'])
@@ -96,6 +99,34 @@ class BookChunkingStrategy:
             'stock': book_data.get('book_stock')
         }
         
+        # metadata 청크
+        metadata_text_parts = []
+        if base_metadata.get('title'):
+            metadata_text_parts.append(f"제목: {base_metadata['title']}")
+        if base_metadata.get('author'):
+            metadata_text_parts.append(f"저자: {base_metadata['author']}")
+        if base_metadata.get('category'):
+            metadata_text_parts.append(f"카테고리: {base_metadata['category']}")
+        if base_metadata.get('pubDate'):
+            metadata_text_parts.append(f"출간일: {base_metadata['pubDate']}")
+        if base_metadata.get('priceSales'):
+            metadata_text_parts.append(f"판매가: {base_metadata['priceSales']}")
+        if base_metadata.get('bestRank'):
+            metadata_text_parts.append(f"베스트순위: {base_metadata['bestRank']}")
+        if base_metadata.get('stock'):
+            metadata_text_parts.append(f"재고: {base_metadata['stock']}")
+        
+        metadata_text = " ".join(metadata_text_parts)
+        
+        if metadata_text:
+            chunks.append({
+                'text': metadata_text,
+                'content_type': 'metadata',
+                'chunking_strategy': 'no_split',
+                'chunk_index': 0,
+                **base_metadata
+            })
+        
         if book_data.get('description'):
             
             if no_split:
@@ -118,7 +149,7 @@ class BookChunkingStrategy:
                     'content_type': 'description',
                     'chunking_strategy': 'no_split' if no_split else ('semantic' if use_semantic else 'recursive'),
                     'chunk_index': i,
-                    **base_metadata
+                    'isbn' : base_metadata.get('isbn')
                 })
                 
         return chunks
