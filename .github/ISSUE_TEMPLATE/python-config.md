@@ -1,9 +1,5 @@
 ---
 name: "🐍 Python 설정 공유"
-about: "pyproject.toml 등의 설정으로 환경 통일 및 import 문제 해결"
-title: "[환경설정] 파이썬 설정 공유"
-labels: ["환경설정", "python", "import", "config"]
-assignees: []
 ---
 
 ## 📌 이슈 개요  
