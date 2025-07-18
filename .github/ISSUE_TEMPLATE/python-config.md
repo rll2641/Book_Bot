@@ -1,5 +1,6 @@
 ---
-name: "🐍 Python 설정 공유"
+name: "🐍 Python 환경 설정 공유"
+labels: ["환경설정", "python", "import", "config"]
 ---
 
 ## 📌 이슈 개요  
