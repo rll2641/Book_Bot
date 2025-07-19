@@ -1,8 +1,8 @@
-import logging
 import traceback
+from src.config.logger_config import Logger
 from typing import Dict, Any, List
 from src.tools.chunking import BookChunkingStrategy
-from src.tools.embedding import BookEmbeddingManager
+from src.tools.embed_manager import BookEmbeddingManager 
 from src.tools.chroma_manager import ChromaDBManager
 from src.config.data_conversion import ChromaDBConversion
 
@@ -20,7 +20,7 @@ class VectorStore:
         self.chunking_strategy = BookChunkingStrategy()
         self.embedding_manager = BookEmbeddingManager()
         
-        self.logger = logging.getLogger(__name__)
+        self.logger = Logger.get()
         
     def save_store_book(self, book_data: Dict[str, Any]) -> Dict[str, Any]:
         

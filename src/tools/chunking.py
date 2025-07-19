@@ -8,7 +8,7 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_experimental.text_splitter import SemanticChunker
 from langchain_openai.embeddings import OpenAIEmbeddings
 from dotenv import load_dotenv
-import logging
+from src.config.logger_config import Logger
 import os
 
 load_dotenv()
@@ -63,7 +63,7 @@ class BookChunkingStrategy:
             'no_split' : NoopTextSplitter()
         }
         
-        self.logger = logging.getLogger(__name__)
+        self.logger = Logger.get()
         
     def get_splitter(self, content_type: str) -> Union[RecursiveCharacterTextSplitter,
                                                        SemanticChunker, NoopTextSplitter]:

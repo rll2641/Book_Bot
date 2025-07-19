@@ -1,7 +1,8 @@
 import os
-import logging
+import time
 import chromadb
 from chromadb.api.models.Collection import Collection
+from src.config.logger_config import Logger
 from typing import List, Dict, Any
 
 '''
@@ -26,7 +27,7 @@ class ChromaDBManager:
         self.port = 8000
         self.ssl = ssl
         
-        self.logger = logging.getLogger(__name__)
+        self.logger = Logger.get()
         
         self.client = self._create_client()
         
@@ -38,6 +39,7 @@ class ChromaDBManager:
         
         if create_collections:
             self._initialize_collections()
+            
 
     def _initialize_collections(self):
         """
@@ -170,42 +172,42 @@ class ChromaDBManager:
         
     def view_collection_data(self, collection_name: str, limit: int = 10):
     
-        print(f"\n📊 컬렉션 '{collection_name}' 데이터:")
-        print("=" * 60)
+        self.logger.info(f"\n📊 컬렉션 '{collection_name}' 데이터:")
+        self.logger.info("=" * 60)
         
         try:
             collection = self._get_collection(collection_name)
             if not collection:
-                print(f"❌ 컬렉션 '{collection_name}'을 찾을 수 없습니다.")
+                self.logger.error(f"❌ 컬렉션 '{collection_name}'을 찾을 수 없습니다.")
                 return
             
             total_count = collection.count()
-            print(f"📈 총 데이터 개수: {total_count}개")
+            self.logger.info(f"📈 총 데이터 개수: {total_count}개")
             
             if total_count == 0:
-                print("  데이터가 없습니다.")
+                self.logger.info("  데이터가 없습니다.")
                 return
             
             results = collection.get(limit=limit)
             
-            print(f"\n📝 상위 {min(limit, len(results['ids']))}개 데이터:")
-            print("-" * 60)
+            self.logger.info(f"\n📝 상위 {min(limit, len(results['ids']))}개 데이터:")
+            self.logger.info("-" * 60)
             
             for i in range(len(results['ids'])):
-                print(f"\n[{i+1}] ID: {results['ids'][i]}")
-                print(f"    문서: {results['documents'][i][:100]}...")
+                self.logger.info(f"\n[{i+1}] ID: {results['ids'][i]}")
+                self.logger.info(f"    문서: {results['documents'][i][:100]}...")
                 
                 if results['metadatas'][i]:
-                    print("    메타데이터:")
+                    self.logger.info("    메타데이터:")
                     for key, value in results['metadatas'][i].items():
-                        print(f"      {key}: {value}")
+                        self.logger.info(f"      {key}: {value}")
                 
                 if results.get('embeddings') and len(results['embeddings']) > i:
                     embedding_dim = len(results['embeddings'][i])
-                    print(f"    임베딩: {embedding_dim}차원 벡터")
+                    self.logger.info(f"    임베딩: {embedding_dim}차원 벡터")
         
         except Exception as e:
-            print(f"❌ 데이터 조회 중 오류: {e}")
+            self.logger.error(f"❌ 데이터 조회 중 오류: {e}")
     
     def delete_collection_all_data(self, collection_name: str):
         
@@ -213,26 +215,42 @@ class ChromaDBManager:
             collection = self._get_collection(collection_name)
             
             if not collection:
-                print(f"컬렉션 {collection_name}을 찾을 수 없습니다.")
+                self.logger.error(f"컬렉션 {collection_name}을 찾을 수 없습니다.")
                 return
             
             count_data = collection.count()
             
             if count_data == 0:
-                print(f"삭제할 데이터가 없습니다.")
+                self.logger.info(f"삭제할 데이터가 없습니다.")
                 return
             
             all_data = collection.get()
             
             if all_data['ids']:
                 collection.delete(ids=all_data['ids'])
-                print(f"{collection_name} 데이터 삭제 완료 : {len(all_data['ids'])}개")
+                self.logger.info(f"{collection_name} 데이터 삭제 완료 : {len(all_data['ids'])}개")
                 return
             
         except Exception as e:
-            print(f"삭제 중 오류 발생: {e}")
+            self.logger.error(f"삭제 중 오류 발생: {e}")
     
 if __name__ == "__main__":
+    
+    start_time = time.time()
+
     manager = ChromaDBManager()
-    manager.delete_collection_all_data('book_description')
+    # description = manager.view_collection_data('book_description') # 'book_disciription' -> 'book_description' 오타 수정
+    # metadata = manager.view_collection_data('book_metadata')
+    
     manager.delete_collection_all_data('book_metadata')
+    manager.delete_collection_all_data('book_description')
+    
+    end_time = time.time()
+
+    # print("--- 조회된 데이터 ---")
+    # print(description)
+    # print(metadata)
+    # print("--------------------")
+
+    elapsed_time = end_time - start_time
+    print(f"코드 실행에 걸린 총 시간: {elapsed_time:.4f}초")
