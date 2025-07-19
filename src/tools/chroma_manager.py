@@ -15,6 +15,9 @@ from typing import List, Dict, Any
         get_or_create_collection : 컬렉션 가져오기 또는 생성
         list_collections : 현재 존재하는 컬렉션 가져오기
         vieww_collection_data : 특정 컬렉션의 데이터 조회
+        delete_collection_all_data : 특정 컬렉션의 모든 데이터 삭제
+        중복 데이터 확인
+        특정 isbn 삭제
 '''
 class ChromaDBManager:
     
@@ -231,7 +234,5 @@ class ChromaDBManager:
     
 if __name__ == "__main__":
     manager = ChromaDBManager()
-    description = manager.view_collection_data('book_description', 5)
-    metadata = manager.view_collection_data('book_metadata', 5)
-    print(description)
-    print(metadata)
+    manager.delete_collection_all_data('book_description')
+    manager.delete_collection_all_data('book_metadata')
