@@ -127,7 +127,7 @@ class BookChunkingStrategy:
                 **base_metadata
             })
         
-        if book_data.get('description'):
+        if book_data.get('book_description'):
             
             if no_split:
                 splitter = self.strategies['no_split']
@@ -136,12 +136,12 @@ class BookChunkingStrategy:
                 splitter = self.strategies[strategy_key]
             
             if isinstance(splitter, SemanticChunker):
-                documents = splitter.create_documents([book_data['description']])
+                documents = splitter.create_documents([book_data['book_description']])
                 desc_chunks = [doc.page_content for doc in documents]
             elif isinstance(splitter, RecursiveCharacterTextSplitter) or isinstance(splitter, NoopTextSplitter):
-                desc_chunks = splitter.split_text(book_data['description'])
+                desc_chunks = splitter.split_text(book_data['book_description'])
             else:
-                desc_chunks = [book_data['description']]
+                desc_chunks = [book_data['book_description']]
             
             for i, chunk in enumerate(desc_chunks):
                 chunks.append({
