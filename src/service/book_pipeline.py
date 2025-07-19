@@ -1,19 +1,13 @@
-import logging
 import traceback
+import time
+import torch
+from sentence_transformers import SentenceTransformer
+from sentence_transformers.util import cos_sim
 from typing import Dict, Any, List
+from src.config.logger_config import Logger
 from src.db.db_pool import DBPool
 from src.tools.chroma_manager import ChromaDBManager
 from src.tools.vector_store import VectorStore
-from src.config.data_conversion import ChromaDBConversion
-
-'''
-    logging 설정 클래스 분리 고려
-'''
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 '''
     클래스 정의 : MySQL 데이터 -> ChroamaDB 데이터 이관 파이프라인
@@ -23,13 +17,13 @@ logger = logging.getLogger(__name__)
         process_single_book : 단일 도서에 대한 데이터 이관
         process_all_book : 모든 도서에 대한 데이터 이관
 '''
-
 class BookVectorPipeline:
     
     def __init__(self):
         self.db_pool = DBPool()
         self.chroma_manager = ChromaDBManager()
         self.vector_store = VectorStore(self.chroma_manager)
+        self.logger = Logger.get()
         
     def fetch_books_from_mysql(self, limit: int = None) -> List[Dict[str, Any]]:
         
@@ -49,6 +43,8 @@ class BookVectorPipeline:
                 book_stock,
                 book_description
             FROM BOOKS
+            ORDER BY book_id
+            LIMIT 30000
             """
             
             if limit:
@@ -57,12 +53,12 @@ class BookVectorPipeline:
             cursor.execute(query)
             books = cursor.fetchall()
             
-            logger.info(f"MySQL에서 {len(books)}권의 도서 데이터 조회 완료")
+            self.logger.info(f"MySQL에서 {len(books)}권의 도서 데이터 조회 완료")
             
             return books
             
         except Exception as e:
-            logger.error(f"MySQL 조회 중 오류 발생: {str(e)}")
+            self.logger.error(f"MySQL 조회 중 오류 발생: {str(e)}")
             raise
         finally:
             if 'cursor' in locals():
@@ -73,19 +69,19 @@ class BookVectorPipeline:
     def process_single_book(self, book_data: Dict[str, Any]) -> Dict[str, Any]:
 
         try:
-            logger.info(f"도서 처리 시작: {book_data.get('book_title', 'Unknown')}")
+            self.logger.info(f"도서 처리 시작: {book_data.get('book_title', 'Unknown')}")
             
             result = self.vector_store.save_store_book(book_data)
             
             if result['status'] == 'success':
-                logger.info(f"도서 처리 완료: {book_data.get('book_title', 'Unknown')}")
+                self.logger.info(f"도서 처리 완료: {book_data.get('book_title', 'Unknown')}")
             else:
-                logger.error(f"도서 처리 실패: {result['message']}")
+                self.logger.error(f"도서 처리 실패: {result['message']}")
                 
             return result
             
         except Exception as e:
-            logger.error(f"도서 처리 중 오류 발생: {str(e)}")
+            self.logger.error(f"도서 처리 중 오류 발생: {str(e)}")
             return {
                 'status': 'error',
                 'message': str(e),
@@ -139,17 +135,17 @@ class BookVectorPipeline:
                         'message': str(e),
                         'chunks_stored': 0
                     })
-                    logger.error(f"도서 처리 중 예외 발생: {str(e)}")
+                    self.logger.error(f"도서 처리 중 예외 발생: {str(e)}")
             
             results['status'] = 'success' if results['error_count'] == 0 else 'partial_success'
             results['message'] = f"총 {results['total_books']}권 중 {results['success_count']}권 성공, {results['error_count']}권 실패"
             
-            logger.info(results['message'])
+            self.logger.info(results['message'])
             
             return results
             
         except Exception as e:
-            logger.error(f"전체 처리 중 오류 발생: {str(e)}")
+            self.logger.error(f"전체 처리 중 오류 발생: {str(e)}")
             return {
                 'status': 'error',
                 'message': str(e),
@@ -160,11 +156,17 @@ class BookVectorPipeline:
 
 def main():
     
+    logger = Logger.get()
+    
     try:
+        start_time = time.time()
+        
         pipeline = BookVectorPipeline()
         
         logger.info("도서 벡터화 파이프라인 시작")
-        results = pipeline.process_all_books(limit=5)
+        results = pipeline.process_all_books()
+        
+        end_time = time.time()
         
         print("\n=== 처리 결과 ===")
         print(f"상태: {results['status']}")
@@ -172,6 +174,8 @@ def main():
         print(f"총 도서 수: {results['total_books']}")
         print(f"성공: {results['success_count']}")
         print(f"실패: {results['error_count']}")
+        elapsed_time = end_time - start_time
+        print(f"코드 실행에 걸린 총 시간: {elapsed_time:.4f}초")
         
         if results.get('details'):
             print("\n=== 상세 결과 ===")
