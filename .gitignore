@@ -4,3 +4,5 @@
 .python-version
 __pycache__/
 .requirements.txt
+.pytest_cache/
+kdt_be12_toy_project4.egg-info/
