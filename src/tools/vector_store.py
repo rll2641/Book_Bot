@@ -33,7 +33,22 @@ class VectorStore:
             
             if not book_chunks:
                 self.logger.warning("청킹 결과가 없습니다.")
-                return {'status': 'error', 'message': '청킹 결과가 없습니다.'}
+                return {
+                    'status': 'error', 
+                    'message': '청킹 결과가 없습니다.',
+                    'total_books': 1,
+                    'success_count': 0,
+                    'error_count': 1,
+                    'total_chunks': 0,
+                    'batch_results': [],
+                    'details': [{
+                        'book_title': book_data.get('book_title', 'Unknown'),
+                        'book_isbn': book_data.get('book_isbn', 'Unknown'),
+                        'status': 'error',
+                        'message': '청킹 결과가 없습니다.',
+                        'chunks_stored': 0
+                    }]
+                }
             
             embedded_chunks = self.embedding_manager.embed_chunks(book_chunks)
             
@@ -42,11 +57,23 @@ class VectorStore:
             
             self.logger.info("크로마 DB 저장 시작")
             
-            # JSON 형태로 반환
             result = {
+                'status': 'success',
+                'message': '',
+                'total_books': 1,
+                'success_count': 1,
+                'error_count': 0,
+                'total_chunks': len(embedded_chunks),
+                'batch_results': [{
+                    'batch_number': 1,
+                    'books_in_batch': 1,
+                    'success_count': 1,
+                    'error_count': 0,
+                    'books': []
+                }],
+                'details': [],
                 'description': {'stored_count': 0, 'status': 'skipped'},
-                'metadata': {'stored_count': 0, 'status': 'skipped'},
-                'total_chunks': len(embedded_chunks)
+                'metadata': {'stored_count': 0, 'status': 'skipped'}
             }
             
             if description_chunks:
@@ -72,7 +99,16 @@ class VectorStore:
                 f"book_metadata: {result['metadata']['stored_count']}개"
             )
             
-            result['status'] = 'success'
+            book_detail = {
+                'book_title': book_data.get('book_title', 'Unknown'),
+                'book_isbn': book_data.get('book_isbn', 'Unknown'),
+                'status': 'success',
+                'message': f"총 {result['total_chunks']}개의 청크 저장 완료",
+                'chunks_stored': result['total_chunks']
+            }
+            
+            result['details'].append(book_detail)
+            result['batch_results'][0]['books'].append(book_detail)
             result['message'] = f"총 {result['total_chunks']}개의 청크 저장 완료"
             
             return result
@@ -83,7 +119,121 @@ class VectorStore:
             return {
                 'status': 'error',
                 'message': f"도서 저장 실패: {str(e)}",
-                'total_chunks': 0
+                'total_books': 1,
+                'success_count': 0,
+                'error_count': 1,
+                'total_chunks': 0,
+                'batch_results': [{
+                    'batch_number': 1,
+                    'books_in_batch': 1,
+                    'success_count': 0,
+                    'error_count': 1,
+                    'books': [{
+                        'book_title': book_data.get('book_title', 'Unknown'),
+                        'book_isbn': book_data.get('book_isbn', 'Unknown'),
+                        'status': 'error',
+                        'message': f"도서 저장 실패: {str(e)}",
+                        'chunks_stored': 0
+                    }]
+                }],
+                'details': [{
+                    'book_title': book_data.get('book_title', 'Unknown'),
+                    'book_isbn': book_data.get('book_isbn', 'Unknown'),
+                    'status': 'error',
+                    'message': f"도서 저장 실패: {str(e)}",
+                    'chunks_stored': 0
+                }]
+            }
+            
+    def save_store_books(self, books_data:List[Dict[str, Any]], batch_size = 100) -> Dict[str, Any]:
+        
+        try:
+            total_books = len(books_data)
+            self.logger.info(f"배치 처리 시작: 총 {total_books}권의 도서, 배치 크기: {batch_size}")
+            
+            results = {
+                'total_books': total_books,
+                'success_count': 0,
+                'error_count': 0,
+                'batch_results': [],
+                'details': []
+            }
+            
+            for i in range(0, total_books, batch_size):
+                batch_books = books_data[i:i + batch_size]
+                batch_num = (i // batch_size) + 1
+                total_batches = (total_books + batch_size - 1) // batch_size
+                
+                self.logger.info(f"배치 {batch_num}/{total_batches} 처리 시작 ({len(batch_books)}권)")
+                
+                batch_result = {
+                    'batch_number': batch_num,
+                    'books_in_batch': len(batch_books),
+                    'success_count': 0,
+                    'error_count': 0,
+                    'books': []
+                }
+                
+                for book in batch_books:
+                    try:
+                        book_result = self.save_store_book(book)
+                        
+                        book_detail = {
+                            'book_title': book.get('book_title', 'Unknown'),
+                            'book_isbn': book.get('book_isbn', 'Unknown'),
+                            'status': book_result['status'],
+                            'message': book_result.get('message', ''),
+                            'chunks_stored': book_result.get('total_chunks', 0)
+                        }
+                        
+                        if book_result['status'] == 'success':
+                            batch_result['success_count'] += 1
+                            results['success_count'] += 1
+                        else:
+                            batch_result['error_count'] += 1
+                            results['error_count'] += 1
+                        
+                        batch_result['books'].append(book_detail)
+                        results['details'].append(book_detail)
+                        
+                    except Exception as e:
+                        error_detail = {
+                            'book_title': book.get('book_title', 'Unknown'),
+                            'book_isbn': book.get('book_isbn', 'Unknown'),
+                            'status': 'error',
+                            'message': str(e),
+                            'chunks_stored': 0
+                        }
+                        
+                        batch_result['error_count'] += 1
+                        results['error_count'] += 1
+                        batch_result['books'].append(error_detail)
+                        results['details'].append(error_detail)
+                        
+                        self.logger.error(f"도서 처리 중 예외 발생: {str(e)}")
+
+                results['batch_results'].append(batch_result)
+
+                self.logger.info(
+                    f"배치 {batch_num}/{total_batches} 완료 - "
+                    f"성공: {batch_result['success_count']}, 실패: {batch_result['error_count']}"
+                )
+            
+            results['status'] = 'success' if results['error_count'] == 0 else 'partial_success'
+            results['message'] = f"총 {results['total_books']}권 중 {results['success_count']}권 성공, {results['error_count']}권 실패"
+            
+            self.logger.info(f"배치 처리 완료: {results['message']}")
+            
+            return results
+        
+        except Exception as e:
+            self.logger.error(f"배치 처리 중 오류 발생: {str(e)}")
+            return {
+                'status': 'error',
+                'message': str(e),
+                'total_books': len(books_data) if books_data else 0,
+                'success_count': 0,
+                'error_count': 0
             }
     
     def chunks_to_chromadb(self, chunks: List[Dict[str, Any]], collection_name: str) -> Dict[str, Any]:

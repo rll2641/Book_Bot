@@ -1,6 +1,7 @@
 import traceback
 import time
 import torch
+import argparse
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
 from typing import Dict, Any, List
@@ -44,7 +45,6 @@ class BookVectorPipeline:
                 book_description
             FROM BOOKS
             ORDER BY book_id
-            LIMIT 30000
             """
             
             if limit:
@@ -88,7 +88,7 @@ class BookVectorPipeline:
                 'book_title': book_data.get('book_title', 'Unknown')
             }
     
-    def process_all_books(self, limit: int = None) -> Dict[str, Any]:
+    def process_books_in_batches(self, batch_size: int = 1000, limit: int = None) -> Dict[str, Any]:
         
         try:
             books = self.fetch_books_from_mysql(limit)
@@ -102,50 +102,16 @@ class BookVectorPipeline:
                     'error_count': 0
                 }
             
-            results = {
-                'total_books': len(books),
-                'success_count': 0,
-                'error_count': 0,
-                'details': []
-            }
+            self.logger.info(f"배치 처리 시작: 총 {len(books)}권, 배치 크기 : {batch_size}")
             
-            for book in books:
-                try:
-                    result = self.process_single_book(book)
-                    
-                    if result['status'] == 'success':
-                        results['success_count'] += 1
-                    else:
-                        results['error_count'] += 1
-                    
-                    results['details'].append({
-                        'book_title': book.get('book_title', 'Unknown'),
-                        'book_isbn': book.get('book_isbn', 'Unknown'),
-                        'status': result['status'],
-                        'message': result.get('message', ''),
-                        'chunks_stored': result.get('total_chunks', 0)
-                    })
-                    
-                except Exception as e:
-                    results['error_count'] += 1
-                    results['details'].append({
-                        'book_title': book.get('book_title', 'Unknown'),
-                        'book_isbn': book.get('book_isbn', 'Unknown'),
-                        'status': 'error',
-                        'message': str(e),
-                        'chunks_stored': 0
-                    })
-                    self.logger.error(f"도서 처리 중 예외 발생: {str(e)}")
+            results = self.vector_store.save_store_books(books, batch_size)
             
-            results['status'] = 'success' if results['error_count'] == 0 else 'partial_success'
-            results['message'] = f"총 {results['total_books']}권 중 {results['success_count']}권 성공, {results['error_count']}권 실패"
-            
-            self.logger.info(results['message'])
+            self.logger.info(f"배치 처리 완료: {results['message']}")
             
             return results
-            
+        
         except Exception as e:
-            self.logger.error(f"전체 처리 중 오류 발생: {str(e)}")
+            self.logger.error(f"배치 처리 중 오류 발생: {str(e)}")
             return {
                 'status': 'error',
                 'message': str(e),
@@ -153,22 +119,32 @@ class BookVectorPipeline:
                 'success_count': 0,
                 'error_count': 0
             }
-
+    
 def main():
     
-    logger = Logger.get()
+    parser = argparse.ArgumentParser(description='도서 벡터화 파이프라인')
+    parser.add_argument('--batch-size', type=int, default=1, help='배치 처리 크기 (기본값:1, 단일 처리)')
+    parser.add_argument('--limit', type=int, default=None, help='처리할 도서 수 제한 (기본값: None)')
+    
+    args = parser.parse_args()
+    logger = Logger().get()
     
     try:
         start_time = time.time()
-        
         pipeline = BookVectorPipeline()
         
-        logger.info("도서 벡터화 파이프라인 시작")
-        results = pipeline.process_all_books()
+    # 배치 크기에 따른 처리 방식 설명
+        if args.batch_size == 1:
+            logger.info("도서 벡터화 파이프라인 시작 (단일 처리 모드)")
+        else:
+            logger.info(f"도서 벡터화 파이프라인 시작 (배치 처리 모드, 배치 크기: {args.batch_size})")
+        
+        results = pipeline.process_books_in_batches(batch_size=args.batch_size, limit=args.limit)
         
         end_time = time.time()
         
-        print("\n=== 처리 결과 ===")
+        processing_mode = "단일" if args.batch_size == 1 else "배치"
+        print(f"\n=== {processing_mode} 처리 결과 ===")
         print(f"상태: {results['status']}")
         print(f"메시지: {results['message']}")
         print(f"총 도서 수: {results['total_books']}")
@@ -177,12 +153,13 @@ def main():
         elapsed_time = end_time - start_time
         print(f"코드 실행에 걸린 총 시간: {elapsed_time:.4f}초")
         
-        if results.get('details'):
-            print("\n=== 상세 결과 ===")
-            for detail in results['details']:
-                print(f"- {detail['book_title']}: {detail['status']} ({detail['chunks_stored']} chunks)")
-                if detail['status'] == 'error':
-                    print(f"  오류: {detail['message']}")
+        if args.batch_size > 1 and results.get('batch_results'):
+            print(f"\n=== 배치별 처리 결과 (배치 크기: {args.batch_size}) ===")
+            for batch_result in results['batch_results']:
+                print(f"배치 {batch_result['batch_number']}: "
+                      f"{batch_result['books_in_batch']}권 중 "
+                      f"성공 {batch_result['success_count']}권, "
+                      f"실패 {batch_result['error_count']}권")
         
     except Exception as e:
         logger.error(f"메인 실행 중 오류 발생: {str(e)}")
