@@ -41,6 +41,10 @@ class EmbeddingModelFactory:
             logger.info(f"{model_name} 모델 생성 완료.")
 
         return cls._instances[model_name]
+    
+    '''
+        다른 모델 사용시 인스턴스 추가
+    '''
 
 '''
     추상 클래스 정의 : 임베딩 전략
@@ -99,7 +103,6 @@ class MetaDataEmbeddingStrategy(BaseEmbeddingStrategy):
 
     def get_dimension(self) -> int:
         return 1024
-
 
 class DescriptionEmbeddingStrategy(BaseEmbeddingStrategy):
     def __init__(self):

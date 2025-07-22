@@ -8,6 +8,7 @@ from typing import List, Dict, Any
 '''
     클래스 정의 : 크로마 연결 및 컬렉션 생성, 삭제 관리
     메서드 정의 : 
+        _initialize_collections : 초기 실행 시 기본 컬렉션들을 생성하는 메서드
         _create_client : 크로마 연결 객체 생성
         _create_collection : 컬렉션 생성
         _get_collection : 존재하는 컬렉션 가져오기
@@ -44,9 +45,6 @@ class ChromaDBManager:
             
 
     def _initialize_collections(self):
-        """
-        초기 실행 시 기본 컬렉션들을 생성하는 메서드
-        """
         self.logger.info("기본 컬렉션 초기화 시작")
         
         for collection_name in self.DEFAULT_COLLECTIONS:
@@ -174,17 +172,17 @@ class ChromaDBManager:
         
     def view_collection_data(self, collection_name: str, limit: int = 10):
     
-        self.logger.info(f"\n📊 컬렉션 '{collection_name}' 데이터:")
+        self.logger.info(f"\n컬렉션 '{collection_name}' 데이터:")
         self.logger.info("=" * 60)
         
         try:
             collection = self._get_collection(collection_name)
             if not collection:
-                self.logger.error(f"❌ 컬렉션 '{collection_name}'을 찾을 수 없습니다.")
+                self.logger.error(f"컬렉션 '{collection_name}'을 찾을 수 없습니다.")
                 return
             
             total_count = collection.count()
-            self.logger.info(f"📈 총 데이터 개수: {total_count}개")
+            self.logger.info(f"총 데이터 개수: {total_count}개")
             
             if total_count == 0:
                 self.logger.info("  데이터가 없습니다.")
@@ -193,7 +191,7 @@ class ChromaDBManager:
             results = collection.get(limit=limit)
         
         except Exception as e:
-            self.logger.error(f"❌ 데이터 조회 중 오류: {e}")
+            self.logger.error(f"데이터 조회 중 오류: {e}")
     
     def delete_collection_all_data(self, collection_name: str):
         
@@ -227,4 +225,4 @@ if __name__ == "__main__":
     metadata = manager.view_collection_data('book_metadata')
     
     # manager.delete_collection_all_data('book_metadata')
-    # manager.delete_collection_all_data('book_description')    
+    # manager.delete_collection_all_data('book_description')

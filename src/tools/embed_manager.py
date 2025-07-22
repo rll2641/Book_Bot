@@ -28,7 +28,7 @@ class BookEmbeddingManager:
             return self.strategies['user_question']
     
     def embed_chunks(self, chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        # 전략별로 청크 그룹화
+
         single_embed_groups = {
             'description': [],
             'user_question': []
@@ -37,7 +37,6 @@ class BookEmbeddingManager:
             'metadata': []
         }
         
-        # 청크를 content_type에 따라 분류
         for i, chunk in enumerate(chunks):
             content_type = chunk.get('content_type', 'metadata')
             

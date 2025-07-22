@@ -17,7 +17,7 @@ class ApiResponse(BaseModel, Generic[T]):
     status: ResponseStatus
     message: str = ''
     content: Optional[T] = None
-    timestamp: datetime = Field(default_factory=datetime.now())
+    timestamp: datetime = Field(default_factory=datetime.now)
     error_code: Optional[str] = None
     
     @classmethod
@@ -43,4 +43,3 @@ class ApiResponse(BaseModel, Generic[T]):
             message = message,
             content = content
         )
-        

@@ -5,6 +5,8 @@ from src.tools.chunking import BookChunkingStrategy
 from src.tools.embed_manager import BookEmbeddingManager 
 from src.tools.chroma_manager import ChromaDBManager
 from src.config.data_conversion import ChromaDBConversion
+from src.model.response_model import ApiResponse
+from src.model.book_models import BookResult
 
 '''
     클래스 정의 : 벡터 저장소 
@@ -21,174 +23,74 @@ class VectorStore:
         
         self.logger = Logger.get()
         
-    def save_store_book(self, book_data: Dict[str, Any]) -> Dict[str, Any]:
+    def save_store_book(self, book_data: Dict[str, Any]) -> ApiResponse[BookResult]:
         
-        try:
-            book_chunks = self.chunking_strategy.chunks_book_data(
-                book_data=book_data,
-                use_semantic=False,
-                no_split=False
-            )
+        return self.save_store_books([book_data])
             
-            if not book_chunks:
-                self.logger.warning("청킹 결과가 없습니다.")
-                return {
-                    'status': 'error', 
-                    'message': '청킹 결과가 없습니다.',
-                    'book_title': book_data.get('book_title', 'Unknown'),
-                    'book_isbn': book_data.get('book_isbn', 'Unknown'),
-                    'total_chunks_stored': 0
-                }
+    def save_store_books(self, books_data:List[Dict[str, Any]], batch_size = 100) -> ApiResponse[BookResult]:
+        
+        total_books = len(books_data)
+        self.logger.info(f"배치 처리 시작: 총 {total_books}")
+        
+        all_description_chunks = []
+        all_metadata_chunks = []
+        processed_books_count = 0
+        
+        try: 
+            for book in books_data:
+                try:
+                    book_chunks = self.chunking_strategy.chunks_book_data(book)
+                    
+                    if not book_chunks:
+                        continue
+                    
+                    embedded_chunks = self.embedding_manager.embed_chunks(book_chunks)
+                    
+                    all_description_chunks.extend([chunks for chunks in embedded_chunks if chunks.get('content_type') == 'description'])
+                    all_metadata_chunks.extend([chunks for chunks in embedded_chunks if chunks.get('content_type') == 'metadata'])
+                    processed_books_count += 1
+                except Exception as e:
+                    self.logger.error(f"책 처리 중 오류: {book.get('book_title', 'N/A') - {e}}")
             
-            embedded_chunks = self.embedding_manager.embed_chunks(book_chunks)
+            self.logger.info(f"총 {len(all_description_chunks)}개의 description 청크와 {len(all_metadata_chunks)}개의 metadata 청크 생성 완료.")
             
-            description_chunks = [chunk for chunk in embedded_chunks if chunk.get('content_type') == 'description']
-            metadata_chunks = [chunk for chunk in embedded_chunks if chunk.get('content_type') == 'metadata']
-            
-            self.logger.info("크로마 DB 저장 시작")
-            
-            chunks_stored_by_type = {}
-            total_stored = 0
-            
-            if description_chunks:
-                self.logger.info(f"book_description 컬렉션 저장: {len(description_chunks)}개 청크")
-                
-                desc_result = self.chunks_to_chromadb(
-                    chunks=description_chunks,
-                    collection_name='book_description'
-                )
-                
+            desc_saved_count = 0
+            if all_description_chunks:
+                desc_result = self.chunks_to_chromadb(all_description_chunks, 'book_description')
                 if desc_result['status'] == 'success':
-                    chunks_stored_by_type['description'] = desc_result['stored_count']
-                    total_stored += desc_result['stored_count']
+                    desc_saved_count = desc_result['stored_count']
                 else:
-                    return {
-                        'status': 'error',
-                        'message': f"description 저장 실패: {desc_result.get('message', '')}",
-                        'book_title': book_data.get('book_title', 'Unknown'),
-                        'book_isbn': book_data.get('book_isbn', 'Unknown'),
-                        'total_chunks_stored': 0
-                    }
-            
-            if metadata_chunks:
-                self.logger.info(f"book_metadata 컬렉션 저장: {len(metadata_chunks)}개 청크")
-                
-                metadata_result = self.chunks_to_chromadb(
-                    chunks=metadata_chunks,
-                    collection_name='book_metadata'
-                )
-                
-                if metadata_result['status'] == 'success':
-                    chunks_stored_by_type['metadata'] = metadata_result['stored_count']
-                    total_stored += metadata_result['stored_count']
-                else:
-                    return {
-                        'status': 'error',
-                        'message': f"metadata 저장 실패: {metadata_result.get('message', '')}",
-                        'book_title': book_data.get('book_title', 'Unknown'),
-                        'book_isbn': book_data.get('book_isbn', 'Unknown'),
-                        'total_chunks_stored': 0
-                    }
-            
-            self.logger.info(
-                f"도서 저장 완료 - book_description: {chunks_stored_by_type.get('description', 0)}개, "
-                f"book_metadata: {chunks_stored_by_type.get('metadata', 0)}개"
-            )
-            
-            return {
-                'status': 'success',
-                'message': f"총 {total_stored}개의 청크 저장 완료",
-                'book_title': book_data.get('book_title', 'Unknown'),
-                'book_isbn': book_data.get('book_isbn', 'Unknown'),
-                'total_chunks_stored': total_stored,
-                'chunks_stored_by_type': chunks_stored_by_type
-            }
-        
-        except Exception as e:
-            self.logger.error(f"도서 저장 중 오류 발생: {str(e)}")
-            traceback.print_exc()
-            return {
-                'status': 'error',
-                'message': f"도서 저장 실패: {str(e)}",
-                'book_title': book_data.get('book_title', 'Unknown'),
-                'book_isbn': book_data.get('book_isbn', 'Unknown'),
-                'total_chunks_stored': 0
-            }
-            
-    def save_store_books(self, books_data:List[Dict[str, Any]], batch_size = 100) -> Dict[str, Any]:
-        
-        try:
-            total_books = len(books_data)
-            self.logger.info(f"배치 처리 시작: 총 {total_books}권의 도서, 배치 크기: {batch_size}")
-            
-            results = {
-                'total_books': total_books,
-                'success_count': 0,
-                'error_count': 0,
-                'details': []
-            }
-            
-            for i in range(0, total_books, batch_size):
-                batch_books = books_data[i:i + batch_size]
-                batch_num = (i // batch_size) + 1
-                total_batches = (total_books + batch_size - 1) // batch_size
-                
-                self.logger.info(f"배치 {batch_num}/{total_batches} 처리 시작 ({len(batch_books)}권)")
-                
-                for book in batch_books:
-                    try:
-                        book_result = self.save_store_book(book)
-                        
-                        book_detail = {
-                            'book_title': book.get('book_title', 'Unknown'),
-                            'book_isbn': book.get('book_isbn', 'Unknown'),
-                            'status': book_result['status'],
-                            'chunks_stored': book_result.get('total_chunks_stored', 0)
-                        }
-                        
-                        if book_result['status'] == 'error':
-                            book_detail['message'] = book_result.get('message', '')
-                            results['error_count'] += 1
-                        else:
-                            results['success_count'] += 1
-                        
-                        results['details'].append(book_detail)
-                        
-                    except Exception as e:
-                        error_detail = {
-                            'book_title': book.get('book_title', 'Unknown'),
-                            'book_isbn': book.get('book_isbn', 'Unknown'),
-                            'status': 'error',
-                            'message': str(e),
-                            'chunks_stored': 0
-                        }
-                        
-                        results['error_count'] += 1
-                        results['details'].append(error_detail)
-                        
-                        self.logger.error(f"도서 처리 중 예외 발생: {str(e)}")
+                    raise Exception(f"Description 청크 저장 실패: {desc_result['message']}")
 
-                self.logger.info(
-                    f"배치 {batch_num}/{total_batches} 완료"
-                )
+            meta_saved_count = 0
+            if all_metadata_chunks:
+                meta_result = self.chunks_to_chromadb(all_metadata_chunks, 'book_metadata')
+                if meta_result['status'] == 'success':
+                    meta_saved_count = meta_result['stored_count']
+                else:
+                    raise Exception(f"Metadata 청크 저장 실패: {meta_result['message']}")
+
+            total_chunks_saved = desc_saved_count + meta_saved_count
             
-            results['status'] = 'success' if results['error_count'] == 0 else 'partial_success'
-            results['message'] = f"총 {results['total_books']}권 중 {results['success_count']}권 성공, {results['error_count']}권 실패"
-            
-            self.logger.info(f"배치 처리 완료: {results['message']}")
-            
-            return results
-        
+            book_result = BookResult.create_success(
+                total_books=total_books,
+                success_count=processed_books_count,
+                total_chunks_saved=total_chunks_saved
+            )
+            return ApiResponse.success(
+                content=book_result,
+                message=f"총 {total_books}권 중 {processed_books_count}권 처리 완료. {total_chunks_saved}개 청크 저장."
+            )
+
         except Exception as e:
-            self.logger.error(f"배치 처리 중 오류 발생: {str(e)}")
-            return {
-                'status': 'error',
-                'message': str(e),
-                'total_books': len(books_data) if books_data else 0,
-                'success_count': 0,
-                'error_count': 0
-            }
-    
+            self.logger.error(f"배치 처리 중 심각한 오류 발생: {str(e)}")
+            traceback.print_exc()
+            book_result = BookResult.create_error(
+                total_books=total_books,
+                error_message=str(e)
+            )
+            return ApiResponse.error(message=f"배치 처리 중 오류 발생: {str(e)}")
+                
     def chunks_to_chromadb(self, chunks: List[Dict[str, Any]], collection_name: str) -> Dict[str, Any]:
         
         try:

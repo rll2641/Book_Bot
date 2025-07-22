@@ -9,6 +9,8 @@ from src.config.logger_config import Logger
 from src.db.db_pool import DBPool
 from src.tools.chroma_manager import ChromaDBManager
 from src.tools.vector_store import VectorStore
+from src.model.book_models import BookResult
+from src.model.response_model import ApiResponse, ResponseStatus
 
 '''
     클래스 정의 : MySQL 데이터 -> ChroamaDB 데이터 이관 파이프라인
@@ -44,7 +46,7 @@ class BookVectorPipeline:
                 book_stock,
                 book_description
             FROM BOOKS
-            WHERE book_id between 12000 and 12500
+            WHERE book_id between 13600 and 13800
             ORDER BY book_id
             """
             
@@ -67,109 +69,92 @@ class BookVectorPipeline:
             if 'connection' in locals():
                 connection.close()
     
-    def process_single_book(self, book_data: Dict[str, Any]) -> Dict[str, Any]:
-
+    def process_single_book(self, book_data: Dict[str, Any]) -> ApiResponse[BookResult]:
         try:
             self.logger.info(f"도서 처리 시작: {book_data.get('book_title', 'Unknown')}")
-            
             result = self.vector_store.save_store_book(book_data)
-            
-            if result['status'] == 'success':
+
+            # [수정] result['message'] -> result.message
+            if result.status == ResponseStatus.SUCCESS:
                 self.logger.info(f"도서 처리 완료: {book_data.get('book_title', 'Unknown')}")
             else:
-                self.logger.error(f"도서 처리 실패: {result['message']}")
-                
+                self.logger.error(f"도서 처리 실패: {result.message}")
+
             return result
-            
+
         except Exception as e:
             self.logger.error(f"도서 처리 중 오류 발생: {str(e)}")
-            return {
-                'status': 'error',
-                'message': str(e),
-                'book_title': book_data.get('book_title', 'Unknown'),
-                'book_isbn': book_data.get('book_isbn', 'Unknown'),
-                'total_chunks_stored': 0
-            }
-    
-    def process_books_in_batches(self, batch_size: int = 1000, limit: int = None) -> Dict[str, Any]:
-        
+            return ApiResponse.error(message=str(e))
+
+    def process_books_in_batches(self, batch_size: int = 1000, limit: int = None) -> ApiResponse[BookResult]:
         try:
             books = self.fetch_books_from_mysql(limit)
-            
             if not books:
-                return {
-                    'status': 'error',
-                    'message': '처리할 도서가 없습니다.',
-                    'total_books': 0,
-                    'success_count': 0,
-                    'error_count': 0
-                }
-            
+                return ApiResponse.error(message="처리할 도서가 없습니다.")
+
             self.logger.info(f"배치 처리 시작: 총 {len(books)}권, 배치 크기 : {batch_size}")
-            
             results = self.vector_store.save_store_books(books, batch_size)
-            
-            self.logger.info(f"배치 처리 완료: {results['message']}")
-            
+
+            # [수정] results['message'] -> results.message
+            self.logger.info(f"배치 처리 완료: {results.message}")
             return results
-        
+
         except Exception as e:
             self.logger.error(f"배치 처리 중 오류 발생: {str(e)}")
-            return {
-                'status': 'error',
-                'message': str(e),
-                'total_books': 0,
-                'success_count': 0,
-                'error_count': 0
-            }
-    
+            return ApiResponse.error(message=str(e))
+
 def main():
-    
     parser = argparse.ArgumentParser(description='도서 벡터화 파이프라인')
     parser.add_argument('--batch-size', type=int, default=1, help='배치 처리 크기 (기본값:1, 단일 처리)')
     parser.add_argument('--limit', type=int, default=None, help='처리할 도서 수 제한 (기본값: None)')
     parser.add_argument('--show-details', action='store_true', help='상세 결과 표시 (실패한 도서 목록 등)')
-    
     args = parser.parse_args()
     logger = Logger().get()
-    
+
     try:
-        start_time = time.time()
         pipeline = BookVectorPipeline()
-        
-        if args.batch_size == 1:
-            logger.info("도서 벡터화 파이프라인 시작 (단일 처리 모드)")
-        else:
-            logger.info(f"도서 벡터화 파이프라인 시작 (배치 처리 모드, 배치 크기: {args.batch_size})")
-        
+
+        processing_mode = "단일" if args.batch_size == 1 else "배치"
+        logger.info(f"도서 벡터화 파이프라인 시작 ({processing_mode} 처리 모드, 배치 크기: {args.batch_size})")
+
+        start_time = time.time()
         results = pipeline.process_books_in_batches(batch_size=args.batch_size, limit=args.limit)
-        
+
         end_time = time.time()
         elapsed_time = end_time - start_time
-        
-        processing_mode = "단일" if args.batch_size == 1 else "배치"
+
         print(f"\n=== {processing_mode} 처리 결과 ===")
-        print(f"상태: {results['status']}")
-        print(f"메시지: {results['message']}")
-        print(f"총 도서 수: {results['total_books']}")
-        print(f"성공: {results['success_count']}")
-        print(f"실패: {results['error_count']}")
+        print(f"상태: {results.status.value}")
+        print(f"메시지: {results.message}")
         print(f"처리 시간: {elapsed_time:.4f}초")
-        
-        if results['total_books'] > 0:
-            success_rate = (results['success_count'] / results['total_books']) * 100
-            print(f"성공률: {success_rate:.2f}%")
-        
-        if args.show_details and results.get('details'):
-            print(f"\n=== 상세 처리 결과 ===")
-            
-            successful_books = [book for book in results['details'] if book['status'] == 'success']
-            if successful_books:
-                total_chunks = sum(book['chunks_stored'] for book in successful_books)
-                avg_chunks = total_chunks / len(successful_books) if successful_books else 0
-                print(f"성공한 도서들의 총 청크 수: {total_chunks}")
-                print(f"도서당 평균 청크 수: {avg_chunks:.2f}")
-        
+
+        if results.content:
+            content = results.content
+            print(f"총 도서 수: {content.total_books}")
+            print(f"성공: {content.success_count}")
+            print(f"실패: {content.error_count}")
+            print(f"총 청크 수: {content.total_chunks_saved}")
+
+            if content.total_books > 0:
+                success_rate = (content.success_count / content.total_books) * 100
+                print(f"성공률: {success_rate:.2f}%")
+
+            if args.show_details:
+                if content.success_count > 0 and content.total_chunks_saved > 0:
+                    avg_chunks = content.total_chunks_saved / content.success_count
+                    print(f"\n=== 상세 처리 결과 ===")
+                    print(f"성공한 도서들의 총 청크 수: {content.total_chunks_saved}")
+                    print(f"도서당 평균 청크 수: {avg_chunks:.2f}")
+
+                if content.failed_books:
+                    print(f"\n실패한 도서 목록 ({content.error_count}권):")
+                    for i, failed_book in enumerate(content.failed_books[:10], 1):
+                        print(f"  {i}. {failed_book.get('title')} (ISBN: {failed_book.get('isbn')})")
+                        print(f"     오류: {failed_book.get('error')}")
+
+                    if len(content.failed_books) > 10:
+                        print(f"  ... 외 {len(content.failed_books) - 10}권")
+
     except Exception as e:
         logger.error(f"메인 실행 중 오류 발생: {str(e)}")
         traceback.print_exc()
