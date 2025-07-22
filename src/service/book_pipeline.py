@@ -74,7 +74,6 @@ class BookVectorPipeline:
             self.logger.info(f"도서 처리 시작: {book_data.get('book_title', 'Unknown')}")
             result = self.vector_store.save_store_book(book_data)
 
-            # [수정] result['message'] -> result.message
             if result.status == ResponseStatus.SUCCESS:
                 self.logger.info(f"도서 처리 완료: {book_data.get('book_title', 'Unknown')}")
             else:
@@ -95,7 +94,6 @@ class BookVectorPipeline:
             self.logger.info(f"배치 처리 시작: 총 {len(books)}권, 배치 크기 : {batch_size}")
             results = self.vector_store.save_store_books(books, batch_size)
 
-            # [수정] results['message'] -> results.message
             self.logger.info(f"배치 처리 완료: {results.message}")
             return results
 
