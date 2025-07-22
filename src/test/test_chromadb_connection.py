@@ -7,7 +7,6 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, os.path.abspath('.'))
 
 class TestChromaConnection:
-    """ChromaDB 연결 테스트 (하드코딩된 값용)"""
     
     @patch('src.tools.chroma_manager.chromadb.HttpClient')
     def test_connection_success(self, mock_http_client):
@@ -24,13 +23,13 @@ class TestChromaConnection:
         
         # 검증
         assert manager.client == mock_client
-        assert manager.host == "3.35.26.133"
+        assert manager.host == "3.34.134.19"
         assert manager.port == 8000
         assert manager.ssl == False
         
         # HttpClient 호출 확인
         mock_http_client.assert_called_once_with(
-            host="3.35.26.133",
+            host="3.34.134.19",
             port=8000,
             ssl=False
         )
@@ -53,13 +52,13 @@ class TestChromaConnection:
         
         # 검증
         assert manager.client == mock_client
-        assert manager.host == "3.35.26.133"
+        assert manager.host == "3.34.134.19"
         assert manager.port == 8000
         assert manager.ssl == True
         
         # HttpClient 호출 확인 (SSL=True)
         mock_http_client.assert_called_once_with(
-            host="3.35.26.133",
+            host="3.34.134.19",
             port=8000,
             ssl=True
         )
@@ -118,13 +117,13 @@ class TestChromaConnection:
         
         # HttpClient가 올바른 파라미터로 호출되었는지 확인
         mock_http_client.assert_called_once_with(
-            host="3.35.26.133",
+            host="3.34.134.19",
             port=8000,
             ssl=False
         )
         
         # manager 속성 확인
-        assert manager.host == "3.35.26.133"
+        assert manager.host == "3.34.134.19"
         assert manager.port == 8000
         assert manager.ssl == False
 

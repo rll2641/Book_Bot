@@ -44,6 +44,7 @@ class BookVectorPipeline:
                 book_stock,
                 book_description
             FROM BOOKS
+            WHERE book_id between 12000 and 12500
             ORDER BY book_id
             """
             
@@ -85,7 +86,9 @@ class BookVectorPipeline:
             return {
                 'status': 'error',
                 'message': str(e),
-                'book_title': book_data.get('book_title', 'Unknown')
+                'book_title': book_data.get('book_title', 'Unknown'),
+                'book_isbn': book_data.get('book_isbn', 'Unknown'),
+                'total_chunks_stored': 0
             }
     
     def process_books_in_batches(self, batch_size: int = 1000, limit: int = None) -> Dict[str, Any]:
@@ -125,6 +128,7 @@ def main():
     parser = argparse.ArgumentParser(description='도서 벡터화 파이프라인')
     parser.add_argument('--batch-size', type=int, default=1, help='배치 처리 크기 (기본값:1, 단일 처리)')
     parser.add_argument('--limit', type=int, default=None, help='처리할 도서 수 제한 (기본값: None)')
+    parser.add_argument('--show-details', action='store_true', help='상세 결과 표시 (실패한 도서 목록 등)')
     
     args = parser.parse_args()
     logger = Logger().get()
@@ -133,7 +137,6 @@ def main():
         start_time = time.time()
         pipeline = BookVectorPipeline()
         
-    # 배치 크기에 따른 처리 방식 설명
         if args.batch_size == 1:
             logger.info("도서 벡터화 파이프라인 시작 (단일 처리 모드)")
         else:
@@ -142,6 +145,7 @@ def main():
         results = pipeline.process_books_in_batches(batch_size=args.batch_size, limit=args.limit)
         
         end_time = time.time()
+        elapsed_time = end_time - start_time
         
         processing_mode = "단일" if args.batch_size == 1 else "배치"
         print(f"\n=== {processing_mode} 처리 결과 ===")
@@ -150,16 +154,21 @@ def main():
         print(f"총 도서 수: {results['total_books']}")
         print(f"성공: {results['success_count']}")
         print(f"실패: {results['error_count']}")
-        elapsed_time = end_time - start_time
-        print(f"코드 실행에 걸린 총 시간: {elapsed_time:.4f}초")
+        print(f"처리 시간: {elapsed_time:.4f}초")
         
-        if args.batch_size > 1 and results.get('batch_results'):
-            print(f"\n=== 배치별 처리 결과 (배치 크기: {args.batch_size}) ===")
-            for batch_result in results['batch_results']:
-                print(f"배치 {batch_result['batch_number']}: "
-                      f"{batch_result['books_in_batch']}권 중 "
-                      f"성공 {batch_result['success_count']}권, "
-                      f"실패 {batch_result['error_count']}권")
+        if results['total_books'] > 0:
+            success_rate = (results['success_count'] / results['total_books']) * 100
+            print(f"성공률: {success_rate:.2f}%")
+        
+        if args.show_details and results.get('details'):
+            print(f"\n=== 상세 처리 결과 ===")
+            
+            successful_books = [book for book in results['details'] if book['status'] == 'success']
+            if successful_books:
+                total_chunks = sum(book['chunks_stored'] for book in successful_books)
+                avg_chunks = total_chunks / len(successful_books) if successful_books else 0
+                print(f"성공한 도서들의 총 청크 수: {total_chunks}")
+                print(f"도서당 평균 청크 수: {avg_chunks:.2f}")
         
     except Exception as e:
         logger.error(f"메인 실행 중 오류 발생: {str(e)}")

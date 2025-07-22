@@ -11,7 +11,6 @@ load_dotenv()
 
 '''
     클래스 정의 : 싱글톤&팩토리 모델 클래스
-    
 '''
 
 class EmbeddingModelFactory:

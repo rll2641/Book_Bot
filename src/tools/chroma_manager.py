@@ -25,7 +25,7 @@ from typing import List, Dict, Any
 class ChromaDBManager:
     
     def __init__(self, ssl: bool = False, create_collections: bool = True):
-        self.host = "3.35.26.133"
+        self.host = "3.34.134.19"
         self.port = 8000
         self.ssl = ssl
         
@@ -191,22 +191,6 @@ class ChromaDBManager:
                 return
             
             results = collection.get(limit=limit)
-            
-            self.logger.info(f"\n📝 상위 {min(limit, len(results['ids']))}개 데이터:")
-            self.logger.info("-" * 60)
-            
-            for i in range(len(results['ids'])):
-                self.logger.info(f"\n[{i+1}] ID: {results['ids'][i]}")
-                self.logger.info(f"    문서: {results['documents'][i][:100]}...")
-                
-                if results['metadatas'][i]:
-                    self.logger.info("    메타데이터:")
-                    for key, value in results['metadatas'][i].items():
-                        self.logger.info(f"      {key}: {value}")
-                
-                if results.get('embeddings') and len(results['embeddings']) > i:
-                    embedding_dim = len(results['embeddings'][i])
-                    self.logger.info(f"    임베딩: {embedding_dim}차원 벡터")
         
         except Exception as e:
             self.logger.error(f"❌ 데이터 조회 중 오류: {e}")
@@ -237,22 +221,10 @@ class ChromaDBManager:
             self.logger.error(f"삭제 중 오류 발생: {e}")
     
 if __name__ == "__main__":
-    
-    start_time = time.time()
 
     manager = ChromaDBManager()
-    description = manager.view_collection_data('book_description') # 'book_disciription' -> 'book_description' 오타 수정
+    description = manager.view_collection_data('book_description') 
     metadata = manager.view_collection_data('book_metadata')
     
     # manager.delete_collection_all_data('book_metadata')
-    # manager.delete_collection_all_data('book_description')
-    
-    end_time = time.time()
-
-    print("--- 조회된 데이터 ---")
-    print(description)
-    print(metadata)
-    print("--------------------")
-
-    elapsed_time = end_time - start_time
-    print(f"코드 실행에 걸린 총 시간: {elapsed_time:.4f}초")
+    # manager.delete_collection_all_data('book_description')    
