@@ -1,14 +1,15 @@
 from src.tools.chroma_manager import ChromaDBManager
 from src.config.logger_config import Logger
 from src.tools.embed_manager import BookEmbeddingManager
-from src.llm.query_processor import LLMQueryProcessor
 from src.tools.embedding_strategy import DescriptionEmbeddingStrategy
 from typing import Any, List, Dict
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.documents import Document
+from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from collections import Counter
+from pydantic import Field
 import re
 import math
 
@@ -66,17 +67,16 @@ class RetrieverStrategy(ABC):
 class MetadataRetriever(RetrieverStrategy):
     
     def __init__(self, chroma_manager: ChromaDBManager):
-        self.llm_processor = LLMQueryProcessor()
+        super().__init__('book_metadata')
         self.chroma_manager = chroma_manager
-        self.metadata_collection = self.chroma_manager._get_collection('book_meatadata')
+        self.metadata_collection = self.chroma_manager._get_collection(self.collection_name)
         
         self.k1 = 1.5 # 용어 빈도 포화 파라미터
         self.b = 0.75 # 문서 길이 정규화 파라미터
         
     def search(self, query: str, n_results: int = 5) -> List[SearchResult]:
-         
-        processed_query = self.llm_processor.process_metadata_query(query)
-        search_terms = self._extract_search_terms(processed_query)
+        
+        search_terms = self._extract_search_terms(query)
         
         if not search_terms:
             return []
@@ -87,7 +87,7 @@ class MetadataRetriever(RetrieverStrategy):
         
         for i, doc_id in enumerate(all_docs['ids']):
             
-            metadata = all_docs['metadata'][i] if all_docs['metadatas'] else {}
+            metadata = all_docs['metadatas'][i] if all_docs['metadatas'] else {}
             document_text = all_docs['documents'][i] if all_docs['documents'] else ""
             
             score = self._calculate_bm25_score(search_terms, document_text, metadata)
@@ -97,24 +97,17 @@ class MetadataRetriever(RetrieverStrategy):
                     document_id = doc_id,
                     content = document_text,
                     metadata = metadata,
-                    score = score
+                    score = score,
+                    search_type = "sparse" 
                 )
                 results.append(result)
         
         results.sort(key = lambda x: x.score, reverse=True)
         return results[:n_results]
-            
-    def _extract_search_terms(self, processed_query: Dict[str, Any]) -> List[str]:
+
+    def _extract_search_terms(self, query: str) -> List[str]:
         
-        terms = []
-        
-        if processed_query.get('processed_query'):
-            terms.extend(self._tokenize(str(processed_query['processed_query'])))
-            
-        for field in processed_query.keys:
-            if processed_query.get(field):
-                terms.extend(self._tokenize(str(processed_query[field]))) 
-        
+        terms = self._tokenize(query)
         return list(set(terms))   
         
     def _tokenize(self, text: str) -> List[str]:
@@ -210,22 +203,19 @@ class MetadataRetriever(RetrieverStrategy):
 class DescriptionRetriever(RetrieverStrategy):
     
     def __init__(self, chroma_manager: ChromaDBManager):
-        
-        self.llm_processor = LLMQueryProcessor()
+        super().__init__('book_description')
         self.chroma_manager = chroma_manager
-        self.description_collection = self.chroma_manager._get_collection('book_description')
+        self.description_collection = self.chroma_manager._get_collection(self.collection_name)
         
         self.embedding_manager = BookEmbeddingManager()
         self.embedding_strategy = DescriptionEmbeddingStrategy()
     
     def search(self, query: str, n_results: int = 5) -> List[SearchResult]:
 
-        # 밀집 리트리버에 따른 프롬프트 전략 필요.
-        # process_query = self.llm_processor.process_description_query(query)
-        query_embeedings = self.embedding_strategy.embed_text(query)
+        query_embeddings = self.embedding_strategy.embed_text(query)
         
         search_results = self.description_collection.query(
-            query_embeddings = [query_embeedings],
+            query_embeddings = [query_embeddings],
             n_results = n_results,
             include = ['documents', 'metadatas', 'distances']
         )
@@ -246,10 +236,11 @@ class DescriptionRetriever(RetrieverStrategy):
                     document_id = doc_id,
                     content = document_text,
                     metadata = metadata,
-                    score = similarity
+                    score = similarity,
+                    search_type = "dense"
                 )
                 
-                results.append(results)
+                results.append(result)
                 
         return results
 
@@ -261,20 +252,28 @@ class DescriptionRetriever(RetrieverStrategy):
         _get_relevant_documents : 전략 설정 및,전략 별 리트리버 실행
 '''
 class BookRetriever(BaseRetriever):
-    
-    def __init__(self, strategy: str = "metadata", ssl: bool = False):
-        
-        super.__init__()
-        
-        self.chroma_manager = ChromaDBManager(ssl=ssl, create_collections=False)
-        self.strategies = {
-            "metadata" : MetadataRetriever(self.chroma_manager),
-            "description" : DescriptionRetriever(self.chroma_manager)
-        }
 
-        self.strategy = strategy
+    strategy: str = "metadata"
+    chroma_manager: Any = None
+    strategies: Dict[str, Any] = {}
+    
+    def __init__(self, strategy: str = "metadata", ssl: bool = False, **kwargs):
+
+        super().__init__(**kwargs)
         
-    def _get_relevant_documents(self, query, *, run_manager = None):
+        object.__setattr__(self, 'strategy', strategy)
+        object.__setattr__(self, 'chroma_manager', ChromaDBManager(ssl=ssl, create_collections=False))
+        object.__setattr__(self, 'strategies', {
+            "metadata": MetadataRetriever(self.chroma_manager),
+            "description": DescriptionRetriever(self.chroma_manager)
+        })
+        
+    def _get_relevant_documents(
+        self, 
+        query: str, 
+        *, 
+        run_manager: CallbackManagerForRetrieverRun = None
+    ) -> List[Document]:
         
         strategy = self.strategies[self.strategy]
         results = strategy.search(query)
@@ -287,11 +286,10 @@ class BookRetriever(BaseRetriever):
                 metadata={
                     **result.metadata,
                     "search_score": result.score,
-                    "search_strategy": self.current_strategy,
-                    "document_id": result.doc_id
+                    "search_strategy": self.strategy,
+                    "document_id": result.document_id
                 }
             )
             documents.append(doc)
         
         return documents
-    

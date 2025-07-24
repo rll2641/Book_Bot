@@ -12,7 +12,7 @@ import openai
 import json
 import os
 import time
-from typing import Dict, List, Any, Optional
+from typing import Dict, Any
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -177,7 +177,6 @@ class LLMQueryProcessor:
             return result["processed_query"]
         else:
             return query
-
 
 # 사용 예제
 if __name__ == "__main__":
