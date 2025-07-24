@@ -46,7 +46,7 @@ class BookVectorPipeline:
                 book_stock,
                 book_description
             FROM BOOKS
-            WHERE book_id between 13600 and 13800
+            WHERE BOOK_ID > 28000
             ORDER BY book_id
             """
             

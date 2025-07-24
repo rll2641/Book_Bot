@@ -170,7 +170,7 @@ class ChromaDBManager:
             self.logger.error(f"컬렉션 목록 조회 실패: {e}")
             return []
         
-    def view_collection_data(self, collection_name: str, limit: int = 10):
+    def view_collection_data(self, collection_name: str, limit: int = 1):
     
         self.logger.info(f"\n컬렉션 '{collection_name}' 데이터:")
         self.logger.info("=" * 60)
@@ -188,10 +188,34 @@ class ChromaDBManager:
                 self.logger.info("  데이터가 없습니다.")
                 return
             
-            results = collection.get(limit=limit)
+            # 임베딩도 포함해서 조회
+            results = collection.get(
+                limit=limit, 
+                include=["metadatas", "documents", "embeddings"]
+            )
+            
+            # 임베딩 확인 (numpy 배열 처리)
+            embeddings = results.get('embeddings')
+            if embeddings is not None and len(embeddings) > 0:
+                first_embedding = embeddings[0]
+                if first_embedding is not None and len(first_embedding) > 0:
+                    self.logger.info(f"임베딩 상태: 정상 (차원: {len(first_embedding)})")
+                    self.logger.info(f"임베딩 샘플: {first_embedding[:5]}")
+                else:
+                    self.logger.error("첫 번째 임베딩이 비어있습니다!")
+            else:
+                self.logger.error("임베딩 데이터가 없습니다!")
+            
+            # 결과 요약
+            self.logger.info(f"조회된 데이터 개수: {len(results.get('ids', []))}")
+            
+            return results
         
         except Exception as e:
             self.logger.error(f"데이터 조회 중 오류: {e}")
+            import traceback
+            traceback.print_exc()
+            return None
     
     def delete_collection_all_data(self, collection_name: str):
         
