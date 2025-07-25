@@ -94,7 +94,7 @@ class BookChunkingStrategy:
             'author': book_data.get('book_author'),
             'category': book_data.get('book_category'),
             'pubDate': book_data.get('book_pub_date'),
-            'priceSales': book_data.get('book_price_salse'),
+            'priceSales': book_data.get('book_price_sales'),
             'bestRank': book_data.get('book_best_rank'),
             'stock': book_data.get('book_stock')
         }
