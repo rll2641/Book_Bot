@@ -36,7 +36,6 @@ class MetadataRetriever(RetrieverStrategy):
         self.metadata_collection = self.chroma_manager._get_collection(self.collection_name)
     
     def _normalize_date_string(self, date_str: str) -> str:
-
         if not date_str:
             return ""
         
@@ -46,9 +45,9 @@ class MetadataRetriever(RetrieverStrategy):
         return date_str
     
     def search(self, query: str, n_results: int = 5, filters=None) -> List[SearchResult]:
-        
+    
         response = requests.post("http://localhost:8000/embed-question", 
-                               json={"question": query})
+                            json={"question": query})
         query_embeddings = response.json()["embedding"]
         
         where_conditions = {}
@@ -68,18 +67,10 @@ class MetadataRetriever(RetrieverStrategy):
                     and_conditions.append({"priceSales": {"$lte": filters.max_price}})
             
             if hasattr(filters, 'pub_date_after') and filters.pub_date_after:
-                normalized_date = self._normalize_date_string(filters.pub_date_after)
-                
-                and_conditions.append({"pubDate": {"$gte": normalized_date}})
-                self.logger.info(f"pub_date_after 필터 적용: {normalized_date}")
+                self.logger.info(f"pub_date_after 필터는 후처리에서 적용: {filters.pub_date_after}")
                 
             if hasattr(filters, 'pub_date_before') and filters.pub_date_before:
-                normalized_date = self._normalize_date_string(filters.pub_date_before)
-                
-                if normalized_date.endswith("T00:00:00"):
-                    normalized_date = normalized_date.replace("T00:00:00", "T23:59:59")
-                and_conditions.append({"pubDate": {"$lte": normalized_date}})
-                self.logger.info(f"pub_date_before 필터 적용: {normalized_date}")
+                self.logger.info(f"pub_date_before 필터는 후처리에서 적용: {filters.pub_date_before}")
             
             if hasattr(filters, 'min_best_rank') and hasattr(filters, 'max_best_rank'):
                 if filters.min_best_rank:
@@ -91,34 +82,16 @@ class MetadataRetriever(RetrieverStrategy):
                 and_conditions.append({"stock": {"$gte": filters.min_stock}})
             
             if hasattr(filters, 'title_keywords') and filters.title_keywords:
-                title_conditions = []
-                for keyword in filters.title_keywords:
-
-                    title_conditions.append({"title": {"$contains": keyword}})
-                
-                if title_conditions:
-                    if len(title_conditions) == 1:
-                        and_conditions.append(title_conditions[0])
-                    else:
-                        and_conditions.append({"$or": title_conditions})
-                self.logger.info(f"title_keywords 필터 적용: {filters.title_keywords}")
+                self.logger.info(f"title_keywords 필터는 후처리에서 적용: {filters.title_keywords}")
             
             if hasattr(filters, 'author_keywords') and filters.author_keywords:
-                author_conditions = []
-                for keyword in filters.author_keywords:
-                    author_conditions.append({"author": {"$contains": keyword}})
-                
-                if author_conditions:
-                    if len(author_conditions) == 1:
-                        and_conditions.append(author_conditions[0])
-                    else:
-                        and_conditions.append({"$or": author_conditions})
-                self.logger.info(f"author_keywords 필터 적용: {filters.author_keywords}")
+                self.logger.info(f"author_keywords 필터는 후처리에서 적용: {filters.author_keywords}")
             
             if hasattr(filters, 'category_keywords') and filters.category_keywords:
+
                 category_conditions = []
                 for keyword in filters.category_keywords:
-                    category_conditions.append({"category": {"$contains": keyword}})
+                    category_conditions.append({"category": {"$eq": keyword}})
                 
                 if category_conditions:
                     if len(category_conditions) == 1:
@@ -138,7 +111,7 @@ class MetadataRetriever(RetrieverStrategy):
         try:
             search_results = self.metadata_collection.query(
                 query_embeddings=[query_embeddings],
-                n_results=n_results,
+                n_results=n_results * 3,
                 where=where_conditions if where_conditions else None,
                 include=['documents', 'metadatas', 'distances']
             )
@@ -148,7 +121,7 @@ class MetadataRetriever(RetrieverStrategy):
             self.logger.info("필터 없이 재시도")
             search_results = self.metadata_collection.query(
                 query_embeddings=[query_embeddings],
-                n_results=n_results,
+                n_results=n_results * 3,
                 include=['documents', 'metadatas', 'distances']
             )
         
@@ -161,30 +134,63 @@ class MetadataRetriever(RetrieverStrategy):
                 document_text = search_results['documents'][0][i] if search_results['documents'] else ""
                 metadata = search_results['metadatas'][0][i] if search_results['metadatas'] else {}
                 
+                should_include = True
+                
+                if filters and hasattr(filters, 'title_keywords') and filters.title_keywords:
+                    title = metadata.get('title', '').lower()
+                    title_match = any(keyword.lower() in title for keyword in filters.title_keywords)
+                    if not title_match:
+                        should_include = False
+                        continue
+                
+                if filters and hasattr(filters, 'author_keywords') and filters.author_keywords:
+                    author = metadata.get('author', '').lower()
+                    author_match = any(keyword.lower() in author for keyword in filters.author_keywords)
+                    if not author_match:
+                        should_include = False
+                        continue
+                
                 if filters and hasattr(filters, 'pub_date_after') and filters.pub_date_after:
                     pub_date = metadata.get('pubDate', '')
                     if pub_date:
                         normalized_filter_date = self._normalize_date_string(filters.pub_date_after)
-                        if pub_date < normalized_filter_date:
-                            self.logger.debug(f"후처리로 제외: {pub_date} < {normalized_filter_date}")
+                        normalized_pub_date = self._normalize_date_string(pub_date)
+                        if normalized_pub_date < normalized_filter_date:
+                            self.logger.debug(f"후처리로 제외 (날짜): {normalized_pub_date} < {normalized_filter_date}")
+                            should_include = False
                             continue
                 
-                result = SearchResult(
-                    document_id=doc_id,
-                    content=document_text,
-                    metadata=metadata,
-                    score=similarity,
-                    search_type="filtered_dense" if where_conditions else "dense"
-                )
+                if filters and hasattr(filters, 'pub_date_before') and filters.pub_date_before:
+                    pub_date = metadata.get('pubDate', '')
+                    if pub_date:
+                        normalized_filter_date = self._normalize_date_string(filters.pub_date_before)
+                        if normalized_filter_date.endswith("T00:00:00"):
+                            normalized_filter_date = normalized_filter_date.replace("T00:00:00", "T23:59:59")
+                        normalized_pub_date = self._normalize_date_string(pub_date)
+                        if normalized_pub_date > normalized_filter_date:
+                            self.logger.debug(f"후처리로 제외 (날짜): {normalized_pub_date} > {normalized_filter_date}")
+                            should_include = False
+                            continue
                 
-                results.append(result)
+                if should_include:
+                    result = SearchResult(
+                        document_id=doc_id,
+                        content=document_text,
+                        metadata=metadata,
+                        score=similarity,
+                        search_type="filtered_dense" if where_conditions else "dense"
+                    )
+                    results.append(result)
+                
+                if len(results) >= n_results:
+                    break
         else:
             self.logger.warning(f"검색 결과 없음. 조건: {where_conditions}")
         
         if results and filters and hasattr(filters, 'pub_date_after'):
             results.sort(key=lambda x: x.metadata.get('pubDate', ''), reverse=True)
         
-        return results
+        return results[:n_results]
     
 class DescriptionRetriever(RetrieverStrategy):
     
@@ -192,9 +198,28 @@ class DescriptionRetriever(RetrieverStrategy):
         super().__init__('book_description')
         self.chroma_manager = chroma_manager
         self.description_collection = self.chroma_manager._get_collection(self.collection_name)
+        self.metadata_collection = self.chroma_manager._get_collection('book_metadata')
+    
+    def _get_book_metadata_by_isbn(self, isbn: str) -> Dict[str, Any]:
+        try:
+            metadata_results = self.metadata_collection.get(
+                where={"isbn": {"$eq": isbn}},
+                include=['documents', 'metadatas']
+            )
+            
+            if metadata_results['ids'] and len(metadata_results['ids']) > 0:
+                metadata = metadata_results['metadatas'][0] if metadata_results['metadatas'] else {}
+                self.logger.debug(f"ISBN {isbn}에 대한 메타데이터 조회 성공: {metadata.get('title', 'N/A')}")
+                return metadata
+            else:
+                self.logger.warning(f"ISBN {isbn}에 대한 메타데이터를 찾을 수 없음")
+                return {}
+                
+        except Exception as e:
+            self.logger.error(f"ISBN {isbn} 메타데이터 조회 중 오류: {e}")
+            return {}
     
     def search(self, query: str, n_results: int = 5) -> List[SearchResult]:
-            
         response = requests.post("http://localhost:8000/embed-question", 
                                json={"question": query})
         query_embeddings = response.json()["embedding"]
@@ -213,12 +238,30 @@ class DescriptionRetriever(RetrieverStrategy):
                 similarity = 1 / (1 + distance)
                 
                 document_text = search_results['documents'][0][i] if search_results['documents'] else ""
-                metadata = search_results['metadatas'][0][i] if search_results['metadatas'] else {}
+                desc_metadata = search_results['metadatas'][0][i] if search_results['metadatas'] else {}
+                
+                isbn = desc_metadata.get('isbn', '')
+                
+                book_metadata = self._get_book_metadata_by_isbn(isbn) if isbn else {}
+                
+                final_metadata = {
+                    'title': book_metadata.get('title', '제목 없음'),
+                    'author': book_metadata.get('author', '저자 미상'),
+                    'price': book_metadata.get('priceSales', book_metadata.get('price', '가격 정보 없음')),
+                    'category': book_metadata.get('category', '카테고리 없음'),
+                    'pub_date': book_metadata.get('pubDate', '출간일 없음'),
+                    'isbn': isbn,
+                    'description': document_text,
+                    'content_type': desc_metadata.get('content_type', 'description'),
+                    'chunk_index': desc_metadata.get('chunk_index', 0),
+                    'search_score': similarity,
+                    'search_type': 'dense'
+                }
                 
                 result = SearchResult(
                     document_id=doc_id,
                     content=document_text,
-                    metadata=metadata,
+                    metadata=final_metadata,
                     score=similarity,
                     search_type="dense"
                 )
@@ -264,10 +307,8 @@ class HybridRetriever(RetrieverStrategy):
             adjusted_score = result.score * description_weight
             
             if isbn in combined_results:
-
                 combined_results[isbn].score += adjusted_score
                 combined_results[isbn].search_type = "hybrid_combined"
-
                 if len(result.content) > len(combined_results[isbn].content):
                     combined_results[isbn].content = result.content
             else:

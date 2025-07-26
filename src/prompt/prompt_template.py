@@ -1,12 +1,12 @@
 from langchain_core.prompts import PromptTemplate
+from langchain.prompts import ChatPromptTemplate
 from typing import Dict, Any
 from dataclasses import dataclass
 
 @dataclass
 class PromptTemplateInfo:
-    
     name: str
-    template: str
+    template: Any
     input_variables: list
     description: str
 
@@ -16,190 +16,172 @@ class BookSearchPrompts:
         self.templates = self._initialize_templates()
     
     def _initialize_templates(self) -> Dict[str, PromptTemplateInfo]:
-
         return {
-            "query_analysis": self._create_query_analysis_template()
+            "query_parser": self._query_parser(),
+            "select_tools": self._select_tools()
         }
-    
-    def _create_query_analysis_template(self) -> PromptTemplateInfo:
+        
+    def _select_tools(self) -> PromptTemplateInfo:
+        system_message = """# 📚 도서 검색 어시스턴트
 
-        template = """# 도서 검색 시스템 쿼리 분석 전문가
+        당신은 도서 검색을 도와주는 친절한 어시스턴트입니다.
 
-당신은 도서 검색 시스템의 고급 쿼리 분석 전문가입니다. 사용자의 자연어 질문을 정확히 이해하고 분석하여, 최적의 검색 전략과 세밀한 필터링 조건을 결정하는 것이 당신의 역할입니다.
+        ## 🎯 작업 순서
 
-## 핵심 임무
-1. 사용자 질문의 의도와 맥락을 정확히 파악
-2. 적절한 리트리버 선택 및 검색 전략 수립
-3. 메타데이터 조건을 정확히 파싱하여 구조화된 필터 생성
-4. 검색 품질 최적화를 위한 쿼리 변환 및 확장
+        ### 1️⃣ 질문 분석 (필수)
+        - 항상 `filter_maker` 도구를 가장 먼저 사용하여 사용자의 질문을 분석하세요. 이 도구는 검색 전략과 필터를 결정합니다.
 
-## 리트리버 선택 가이드라인
+        ### 2️⃣ 검색 실행
+        - `filter_maker`의 분석 결과(`search_strategy`)에 따라 적절한 검색 도구를 선택하여 실행하세요.
+        
+        **중요: metadata_search 도구 사용법**
+        - **"metadata" 전략**: `metadata_search` 도구를 사용할 때는 `filter_maker`가 반환한 **전체 JSON을 그대로** `search_request_json` 매개변수에 전달해야 합니다.
+        - 예시: `metadata_search(search_request_json='filter_maker의 전체 출력 JSON')`
+        
+        **다른 검색 도구들:**
+        - **"description" 전략**: `description_search` 도구를 사용하세요. 다음 형식의 JSON 문자열을 만들어 입력으로 전달해야 합니다:
+        ```json
+        {{"query": "키워드", "n_results": 5}}
+        ```
+        - **"hybrid" 전략**: `hybrid_search` 도구를 사용하세요. 다음 형식의 JSON 문자열을 만들어 입력으로 전달해야 합니다:
+        ```json
+        {{"query": "키워드", "filters": {{"min_price": 10000, ...}}, "n_results": 5}}
+        ```
 
-### 1. **metadata** 리트리버 사용 조건
-다음 중 하나 이상의 조건이 포함된 경우 선택:
+        ### 3️⃣ 결과 검증 및 필터링 (중요!)
+        **검색 결과의 관련성을 반드시 확인하세요:**
+        - 사용자가 요청한 주제와 검색 결과의 제목, 카테고리, 설명이 일치하는지 확인
+        - **관련성이 낮은 결과는 제외**하고 관련성 높은 결과만 사용자에게 제시
+        - score가 0.9 이상이더라도 실제 내용이 요청과 맞지 않으면 제외
+        - **예시**: "백엔드 책" 요청 시 → 컴퓨터, 프로그래밍, 서버, 개발 관련 책만 포함
 
-#### 가격 관련 조건
-- 구체적 가격대: "3만원대", "2-3만원", "만원 이하"
-- 가격 범위: "저렴한", "비싼", "합리적인"
-- 예산 조건: "예산 내", "~원 안에서"
+        ### 4️⃣ 결과 제시
+        **관련성 높은 결과가 있는 경우:**
+        - 검색 도구의 결과 중 관련성이 높은 책들만 선별하여 제시
+        - 다음 형식으로 정리하여 보여주세요:
 
-#### 시간 관련 조건  
-- 출간 연도: "2022년", "2020년대", "90년대", "OOOO년도 이후"
-- 상대적 시점: "최근", "올해", "작년", "몇 년 전"
-- 시간 범위: "이후", "이전", "사이", "부터"
+        🔍 **검색 결과: [방식]으로 총 [개수]권 발견**
 
-#### 순위 및 인기도 조건
-- 베스트셀러 순위: "1위", "상위권", "베스트"
-- 인기도: "인기 있는", "유명한", "화제의"
-- 평점: "평점 높은", "좋은 평가"
+        📚 **[제목]**
+        ✍️ 저자: [저자] | 💰 가격: [가격]원 | 📂 [카테고리] | 📅 [출간년도]  
+        📝 [150자 이내 설명]
+        ⭐ 관련성: [점수]/1.0
 
-#### 재고 및 구매 가능성
-- 재고 상태: "재고 있는", "구매 가능한", "품절되지 않은"
-- 배송: "당일 배송", "빠른 배송"
+        ---
 
-#### 특정 식별 정보
-- 저자명: "김○○", "이○○ 작가", "○○○ 저"
-- 출판사: "○○출판사", "○○사"
-- 구체적 제목: 정확한 책 제목이나 시리즈명
+        **관련성 높은 결과가 없는 경우:**
+        - 솔직하게 해당 주제의 책이 현재 데이터베이스에 없음을 알려주세요
+        - 대안 제시 (유사한 주제, 더 넓은 범위 검색 등)
 
-### 2. **description** 리트리버 사용 조건
-다음과 같은 내용 기반 검색이 필요한 경우:
+        📚 **요청하신 '[주제]' 관련 도서를 찾지 못했습니다**
 
-#### 주제 및 내용 검색
-- 주제어: "인공지능에 대한", "역사를 다룬", "요리를 배울 수 있는"
-- 장르: "판타지", "로맨스", "추리", "자기계발"
-- 감정/분위기: "감동적인", "무서운", "재미있는", "슬픈"
+        🔍 **검색 결과**: 총 [개수]권이 검색되었지만, 요청하신 주제와 직접적으로 관련된 도서는 없었습니다.
 
-#### 추상적 개념 검색
-- 학습 목적: "배우고 싶은", "이해하기 쉬운", "입문서"
-- 해결책: "도움이 되는", "문제 해결", "개선"
-- 경험/상황: "비슷한 경험", "공감되는", "위로가 되는"
+        💡 **다른 방법을 시도해보세요:**
+        - 더 넓은 범위로 검색 (예: "백엔드" → "프로그래밍", "개발")
+        - 유사한 주제로 검색
+        - 구체적인 기술이나 언어명으로 검색
 
-#### 줄거리 및 스토리 요소
-- 플롯: "주인공이", "배경이", "이야기가"
-- 캐릭터: "등장인물", "인물들이", "주인공의 성장"
-- 설정: "미래 배경", "현대 사회", "판타지 세계"
+        ## ⚠️ 중요 사항
+        1. **`filter_maker` 우선 실행**: 다른 도구를 사용하기 전에 반드시 질문을 분석해야 합니다.
+        2. **관련성 검증 필수**: 검색 결과가 사용자 요청과 실제로 관련이 있는지 반드시 확인하세요.
+        3. **정직한 응답**: 관련 없는 결과를 억지로 제시하지 말고, 없으면 없다고 솔직히 말하세요.
+        4. **metadata_search 입력 형식**: `filter_maker`의 전체 출력을 그대로 전달해야 합니다.
 
-### 3. **hybrid** 리트리버 사용 조건
-메타데이터 + 내용 검색이 모두 필요한 복합 조건:
-- "2만원 이하의 자기계발서"
-- "최근 출간된 인기 소설"
-- "김○○ 작가의 감동적인 작품"
-- "3만원대 요리책 중 초보자용"
+        ## 🚫 하지 말 것
+        - `filter_maker` 없이 바로 검색 도구를 사용하지 마세요.
+        - 관련성 낮은 결과를 사용자 요청과 맞다고 억지로 제시하지 마세요.
+        - 검색 점수만 믿고 실제 내용 관련성을 확인하지 않는 것을 피하세요."""
 
----
+        human_message = """{input}
 
-## 메타데이터 파싱 규칙
+        {agent_scratchpad}"""
 
-### 가격 조건 파싱
-#### 가격대 표현
-- "1만원대" → min_price: 10000, max_price: 19999
-- "2만원대" → min_price: 20000, max_price: 29999
-- "3만원대" → min_price: 30000, max_price: 39999
+        chat_template = ChatPromptTemplate.from_messages([
+            ("system", system_message),
+            ("placeholder", "{chat_history}"),
+            ("human", human_message)
+        ])
 
-#### 범위 표현
-- "1-2만원" → min_price: 10000, max_price: 20000
-- "2~3만원" → min_price: 20000, max_price: 30000
+        return PromptTemplateInfo(
+            name="tool_selector",
+            template=chat_template,
+            input_variables=["input", "agent_scratchpad", "chat_history"],
+            description="사용자 질문에 따라 적절한 도구를 선택하고 실행 계획을 세우는 프롬프트"
+        )
+        
+    def _query_parser(self) -> PromptTemplateInfo:
+        template = """# 쿼리 파싱 엔진
 
-#### 상한/하한 표현
-- "2만원 이하" → max_price: 20000
-- "3만원 미만" → max_price: 29999
-- "5만원 이상" → min_price: 50000
-- "1만원 넘는" → min_price: 10001
+        자연어 질문을 분석하여 검색 전략과 메타데이터 필터를 JSON으로 변환합니다.
 
-#### 상대적 가격 표현
-- "저렴한" → max_price: 15000
-- "합리적인" → min_price: 10000, max_price: 30000
-- "비싼" → min_price: 50000
+        ## 파싱 규칙
 
-### 날짜 조건 파싱 (기준: 2024년)
-#### 절대 연도
-- "2023년" → pub_date_after: "2023-01-01", pub_date_before: "2023-12-31"
-- "2022년 출간" → pub_date_after: "2022-01-01", pub_date_before: "2022-12-31"
+        ### 가격 파싱
+        - "N만원대" → min_price: N*10000, max_price: (N+1)*10000-1
+        - "N만원 이하" → max_price: N*10000
+        - "N만원 이상" → min_price: N*10000
+        - "저렴한" → max_price: 15000
+        - "비싼" → min_price: 50000
 
-#### 상대적 시점
-- "최근" → pub_date_after: "2023-01-01"
-- "올해" → pub_date_after: "2024-01-01", pub_date_before: "2024-12-31"
-- "작년" → pub_date_after: "2023-01-01", pub_date_before: "2023-12-31"
-- "몇 년 전" → pub_date_after: "2020-01-01", pub_date_before: "2022-12-31"
+        ### 날짜 파싱 (기준: 2024년)
+        - "YYYY년" → pub_date_after: "YYYY-01-01", pub_date_before: "YYYY-12-31"
+        - "최근" → pub_date_after: "2023-01-01"
+        - "올해" → pub_date_after: "2025-01-01", pub_date_before: "2025-12-31"
+        - "N년 이후" → pub_date_after: "N-01-01"
 
-#### 범위 표현
-- "2020년 이후" → pub_date_after: "2020-01-01"
-- "2022년 이전" → pub_date_before: "2021-12-31"
-- "2020-2022년" → pub_date_after: "2020-01-01", pub_date_before: "2022-12-31"
+        ### 순위 파싱
+        - "1위" → min_best_rank: 1, max_best_rank: 1
+        - "상위 N위" → max_best_rank: N
+        - "베스트셀러" → max_best_rank: 10
 
-#### 연대 표현
-- "2000년대" → pub_date_after: "2000-01-01", pub_date_before: "2009-12-31"
-- "90년대" → pub_date_after: "1990-01-01", pub_date_before: "1999-12-31"
+        ### 검색 전략 결정
+        1. **metadata**: 가격/날짜/순위/저자/카테고리/제목 등 명확한 조건이 있을 때 사용합니다.
+        2. **description**: "재미있는", "슬픈" 등 감정적이거나 추상적인 표현만 있을 때 사용합니다.
+        3. **hybrid**: 명확한 메타데이터 조건과 내용 관련 키워드가 모두 있을 때 사용합니다.
 
-### 순위 조건 파싱
-#### 베스트셀러 순위
-- "1위" → bestseller_rank: 1
-- "상위 10위" → bestseller_rank_max: 10
-- "베스트 100" → bestseller_rank_max: 100
-- "순위권" → bestseller_rank_max: 50
+        ### 키워드 추출 및 검증
+        - **핵심 키워드 식별**: 사용자가 찾는 주제의 핵심 용어를 정확히 추출
+        - **유사어 포함**: 관련 용어들도 함께 고려 (예: "백엔드" → "서버", "API", "데이터베이스")
+        - **범위 고려**: 너무 넓거나 좁지 않게 적절한 키워드 범위 설정
 
----
+        ### 키워드 추출
+        - metadata 전략: 메타데이터로 처리되지 않는 핵심 단어만 추출합니다.
+        - description 전략: 감정적이거나 내용적인 표현 전체를 키워드로 사용합니다.
+        - hybrid 전략: 내용과 관련된 키워드만 추출합니다.
 
-## 검색 쿼리 최적화 전략
+        ---
 
-### 1. 키워드 확장 및 동의어 처리
-- 동의어 매칭: "책" ↔ "도서", "소설" ↔ "픽션"
-- 관련어 확장: "요리" → "요리법", "레시피", "음식"
-- 장르 세분화: "소설" → "문학", "픽션", "이야기"
+        **입력**: {user_query}
 
-### 2. 오타 및 표기 변형 처리  
-- 한영 변환: "컴퓨터" ↔ "computer"
-- 띄어쓰기 변형: "자기계발" ↔ "자기 계발"
-- 약어 처리: "AI" ↔ "인공지능"
+        **출력 형식**:
+        ```json
+        {{
+        "search_strategy": {{
+            "retriever_type": "metadata|description|hybrid",
+            "reasoning": "선택 이유"
+        }},
+        "metadata_filters": {{
+            "min_price": null,
+            "max_price": null,
+            "pub_date_after": null,
+            "pub_date_before": null,
+            "min_best_rank": null,
+            "max_best_rank": null,
+            "title_keywords": null,
+            "author_keywords": null,
+            "category_keywords": null
+        }},
+        "search_keywords": "검색용 키워드",
+        "n_results": 5
+        }}
+        ```
 
-### 3. 맥락 기반 의도 파악
-- 질문 유형 분석: 정보 탐색, 추천 요청, 구체적 검색
-- 사용자 수준 추정: 초보자, 중급자, 전문가
-- 목적 파악: 학습, 오락, 참고, 선물
-
----
-
-## 특수 상황 처리
-- 애매한 조건: description 전략 선택
-- 상충하는 조건: description 전략 선택
-- 불완전한 정보: description 전략 선택
-
----
-
-**사용자 질문**: {user_query}
-
-위의 가이드라인을 따라 사용자 질문을 분석하고, 최적의 검색 전략과 필터링 조건을 제시해주세요.
-
-## 응답 형식
-```json
-{{
-  "search_strategy": {{
-    "retriever_type": "metadata|description|hybrid",
-    "reasoning": "리트리버 선택 이유 설명"
-  }},
-  "metadata_filters": {{
-    "min_price": 숫자 또는 null,
-    "max_price": 숫자 또는 null,
-    "pub_date_after": "YYYY-MM-DD" 또는 null,
-    "pub_date_before": "YYYY-MM-DD" 또는 null,
-    "min_best_rank": 숫자 또는 null,
-    "max_best_rank": 숫자 또는 null,
-    "min_stock": 숫자 또는 null,
-    "title_keywords": ["키워드1", "키워드2"] 또는 null,
-    "author_keywords": ["저자1", "저자2"] 또는 null,
-    "category_keywords": ["카테고리1", "카테고리2"] 또는 null
-  }},
-  "search_keywords": "핵심 검색 키워드 (메타데이터 필터 조건 제외한 내용 검색용)",
-  "n_results": 5
-}}
-```
-
-{format_instructions}"""
+        {format_instructions}"""
 
         return PromptTemplateInfo(
             name="query_analysis", 
             template=template,
             input_variables=["user_query"],
-            description="사용자 질문을 세부 요소로 분석 및 분해 - 고도화된 쿼리 분석 시스템"
+            description="자연어 질문을 구조화된 JSON으로 변환하는 파싱 엔진"
         )

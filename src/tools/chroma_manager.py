@@ -248,5 +248,7 @@ if __name__ == "__main__":
     description = manager.view_collection_data('book_description') 
     metadata = manager.view_collection_data('book_metadata')
     
+    print(description)
+    
     # manager.delete_collection_all_data('book_metadata')
     # manager.delete_collection_all_data('book_description')
