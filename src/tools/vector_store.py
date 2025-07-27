@@ -3,7 +3,7 @@ from src.config.logger_config import Logger
 from typing import Dict, Any, List
 from src.tools.chunking import BookChunkingStrategy
 from src.tools.embed_manager import BookEmbeddingManager 
-from src.tools.chroma_manager import ChromaDBManager
+from db.chroma_manager import ChromaDBManager
 from src.config.data_conversion import ChromaDBConversion
 from src.model.response_model import ApiResponse
 from src.model.book_models import BookResult

@@ -7,7 +7,7 @@ from sentence_transformers.util import cos_sim
 from typing import Dict, Any, List
 from src.config.logger_config import Logger
 from src.db.db_pool import DBPool
-from src.tools.chroma_manager import ChromaDBManager
+from db.chroma_manager import ChromaDBManager
 from src.tools.vector_store import VectorStore
 from src.model.book_models import BookResult
 from src.model.response_model import ApiResponse, ResponseStatus

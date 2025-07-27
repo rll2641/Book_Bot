@@ -4,7 +4,7 @@ from langchain.prompts import PromptTemplate
 from langchain.output_parsers import PydanticOutputParser
 from src.retriever.chroma_retriever import MetadataRetriever, DescriptionRetriever, HybridRetriever
 from src.model.retriever_models import *
-from src.tools.chroma_manager import ChromaDBManager
+from src.db.chroma_manager import ChromaDBManager
 from src.prompt.prompt_template import BookSearchPrompts
 from typing import Any
 import json

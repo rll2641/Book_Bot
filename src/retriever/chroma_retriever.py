@@ -1,4 +1,4 @@
-from src.tools.chroma_manager import ChromaDBManager
+from src.db.chroma_manager import ChromaDBManager
 from src.config.logger_config import Logger
 from typing import Any, List, Dict
 from langchain_core.retrievers import BaseRetriever

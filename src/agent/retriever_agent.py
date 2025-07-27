@@ -2,13 +2,13 @@ from langchain_openai import ChatOpenAI
 from langchain.memory import ConversationBufferMemory
 from langchain.agents import AgentExecutor, create_tool_calling_agent
 from typing import Dict, Any
-from src.tools.chroma_manager import ChromaDBManager
+from src.db.chroma_manager import ChromaDBManager
 from src.tools.retriever_tools import *
 from src.retriever.chroma_retriever import MetadataRetriever, DescriptionRetriever, HybridRetriever
 from src.prompt.prompt_template import BookSearchPrompts
 from src.config.logger_config import Logger
 
-class BookSearchAgent:
+class RetrieverAgent:
     
     def __init__(self, chroma_manager: ChromaDBManager, model_name: str = "gpt-4o-mini"):
         self.logger = Logger.get()
