@@ -4,8 +4,8 @@ from typing import Any, List
 from langchain.prompts import PromptTemplate
 from langchain.chains import LLMChain
 
-from agent.prompt_template import create_prompt
-from db.db_pool import DBPool
+from src.prompt.prompt_from_db import create_prompt
+from src.db.db_pool import DBPool
 
 # Tool 1: 질문 분리
 def make_split_question_tool(llm) -> BaseTool:

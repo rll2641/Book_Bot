@@ -10,8 +10,7 @@ class PreprocessingNode:
 
     def classify_task_node(self, state: GraphState) -> GraphState:
         idx = state["question_idx"]
-        question_idx = state["current_question_idx"]
-        question = state["split_questions"][question_idx]
+        question = state["original_input"]
         res = self.tools["ClassifyTaskTool"].invoke(question)
         print(res["text"])
 
@@ -21,14 +20,14 @@ class PreprocessingNode:
             new_state = {
                 **state,
                 "question_idx": idx + 1,
-                "results": state["results"] + [f"{idx}: 의도 파악 불가"]
+                "results": state["results_log"] + [f"{idx}: 의도 파악 불가"]
             }
         else:
             new_state = {
                 **state,
                 "question_idx": idx + 1,
-                "task_types": state["task_types"] + [task_type],
-                "results": state["results"] + [f"{idx}: {task_type} 완료"]
+                "task_types": task_type,
+                "results_log": state["results_log"] + [f"{idx}: {task_type} 완료"]
             }
         
         print(f"\n[TASK] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
@@ -37,9 +36,8 @@ class PreprocessingNode:
         
     def keyword_mapping_node(self, state: GraphState) -> GraphState:
         idx = state["question_idx"]
-        question_idx = state["current_question_idx"]
-        question = state["split_questions"][question_idx]
-        vector_result = state["vector_result"][question_idx]
+        question = state["original_input"]
+        vector_result = state["vector_result"]
 
         res = self.tools["KeywordMappingTool"].invoke({
                                     "question": question,
@@ -52,8 +50,8 @@ class PreprocessingNode:
         new_state = {
             **state,
             "question_idx": idx + 1,
-            "table_columns": state["table_columns"] + [table_columns],
-            "results": state["results"] + [f"{idx}: 질의정제 완료"]
+            "table_columns": table_columns,
+            "results_log": state["results_log"] + [f"{idx}: 질의정제 완료"]
         }
     
         print(f"\n[KEYWORD] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
@@ -62,9 +60,8 @@ class PreprocessingNode:
 
     def nl2sql_node(self, state: GraphState) -> GraphState:
         idx = state["question_idx"]
-        question_idx = state["current_question_idx"]
-        question = state["split_questions"][question_idx]
-        table_columns = state["table_columns"][question_idx]
+        question = state["original_input"]
+        table_columns = state["table_columns"]
         res = self.tools["SqlGenerateTool"].invoke({
                                     "question": question,
                                     "table_columns": table_columns
@@ -77,14 +74,14 @@ class PreprocessingNode:
             new_state = {
                 **state,
                 "question_idx": idx + 1,
-                "sql_queries": state["sql_queries"] + [sql],
-                "results": state["results"] + [f"{idx}: NL2SQL 완료"]
+                "sql_queries": sql,
+                "results_log": state["results_log"] + [f"{idx}: NL2SQL 완료"]
             }
         else:
             new_state = {
                 **state,
                 "question_idx": idx + 1,
-                "results": state["results"] + [f"{idx}: NL2SQL 실패"]
+                "results_log": state["results_log"] + [f"{idx}: NL2SQL 실패"]
             }
         
         print(f"\n[NL2SQL] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
@@ -101,8 +98,8 @@ class PreprocessingNode:
         new_state = {
             **state,
             "question_idx": idx + 1,
-            "query_results": state["query_results"] + [res],
-            "results": state["results"] + [f"{idx}: RDB 조회 완료"]
+            "query_results": res,
+            "results_log": state["results_log"] + [f"{idx}: RDB 조회 완료"]
         }
         try:
             print(f"\n[RUN QUERY] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
@@ -113,18 +110,18 @@ class PreprocessingNode:
     
     def select_vectorDB(self, state: GraphState) -> GraphState:
         idx = state["question_idx"]
-        question_idx = state["current_question_idx"]
-        question = state["split_questions"][question_idx]
+        question = state["original_input"]
         # results = self.retriever.select_vectorDB(question=question)
         results = "[book_id, book_title, book_author, book_publisher, book_pub_date, book_price_standard, book_price_sales, book_sales_point, book_description, customerReviewRank, book_best_rank, book_category_id, book_isbn, book_category, book_stock]"
         
         new_state = {
             **state,
             "question_idx": idx + 1,
-            "vector_result": state["vector_result"] + [results],
-            "results": state["results"] + [f"{idx}: VectorDB 조회 완료"]
+            "vector_result": results,
+            "results_log": state["results_log"] + [f"{idx}: VectorDB 조회 완료"]
         }
 
         print(f"\n[VECTOR] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
 
         return cast(GraphState, new_state)
+    

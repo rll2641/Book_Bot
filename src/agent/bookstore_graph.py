@@ -94,18 +94,9 @@ class BookstoreGraph:
     def loop_controller_node(self, state: GraphState) -> GraphState:
         if state["retry"]:
             new_state = {**state, "loop_decision": "classify"}
-        elif self._is_done(state):
-            new_state = {**state, "loop_decision": "END"}
         else:
-            idx = state["question_idx"]
-            current_question_idx = state["current_question_idx"]
-            new_state = {
-                **state,
-                "question_idx": idx + 1,
-                "current_question_idx": current_question_idx + 1,
-                "loop_decision": "classify",
-                "results": state["results"] + [f"{idx}: Loop{current_question_idx} 완료"]
-            }
+            new_state = {**state, "loop_decision": "END"}
+
         print("[loop_controller]", json.dumps(new_state, indent=2, ensure_ascii=False))
         return cast(GraphState, new_state)
 
@@ -153,9 +144,6 @@ class BookstoreGraph:
             "has_books": has_books,
             "execution_times": {**state.get("execution_times", {}), "check_results": execution_time}
         }
-
-    def _is_done(self, state: GraphState) -> bool:
-        return state["current_question_idx"] + 1 >= len(state["split_questions"])
     
     def _should_use_aladin(self, state: GraphState) -> str:
         """알라딘 API 사용 여부 결정"""

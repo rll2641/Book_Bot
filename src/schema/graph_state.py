@@ -8,7 +8,7 @@ class GraphState(TypedDict):
     table_columns: List[str]
     sql_queries: str
     query_results: str
-    results: str
+    results_log: List[str]
     retry: bool
     loop_decision: str
     current_question_idx: int
@@ -30,7 +30,7 @@ def create_initial_state(original_input: str) -> GraphState:
         table_columns=[],
         sql_queries="",
         query_results="",
-        results="",
+        results_log=[],
         retry=False,
         loop_decision="",
         current_question_idx=0,

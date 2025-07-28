@@ -3,7 +3,7 @@ from pathlib import Path
 import ray
 from langchain_openai import ChatOpenAI
 
-from db.db_pool import DBPool
+from src.db.db_pool import DBPool
 from src.agent.bookstore_graph import BookstoreGraph
 from src.schema.graph_state import create_initial_state
 from src.tools.tools import make_split_question_tool, make_classify_task_tool, make_sql_query_tool, make_generate_sql_tool, run_sql_tool
@@ -18,8 +18,7 @@ load_dotenv(dotenv_path=dotenv_path)
 user_input = "셜록홈즈 시리즈 몇 권 있는지도 알려줘. 그리고 백엔드 관련 책도 알려줘. 그리고 우울할 때 보면 좋은 책 알려줘."
 
 @ray.remote
-def run_graph_for_question(question: str, tool_map: dict, llm, chroma_manager):
-    graph = BookstoreGraph(tools=tool_map, llm=llm, chroma_manager=chroma_manager)
+def run_graph_for_question(graph, question):
     app = graph.compile()
     initial_state = create_initial_state(original_input=question)
     final_state = app.invoke(initial_state)
@@ -50,7 +49,8 @@ def main(user_input: str):
     split_questions = [q.split(". ", 1)[1] for q in res["text"].split("\n")]
 
     """5. Graph 생성 및 병렬 실행"""
-    futures = [run_graph_for_question.remote(q, tool_map, llm, chroma) for q in split_questions]
+    graphs = {q: BookstoreGraph(tools=tool_map, llm=llm, chroma_manager=chroma) for q in split_questions}
+    futures = [run_graph_for_question.remote(graphs[q], q) for q in split_questions]
     results = ray.get(futures)
 
     print({q: a for q, a in results})
