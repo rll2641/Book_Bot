@@ -28,6 +28,63 @@ class RetrieverStrategy(ABC):
     def search(self, query: str, n_results: int = 5, **kwargs) -> List[SearchResult]:
         pass
 
+# class ColumnMappingRetriever(RetrieverStrategy):
+    
+#     def __init__(self, chroma_manger: ChromaDBManager):
+#         super().__init__('column_mapping')
+#         self.chroma_manager = chroma_manger
+#         self.column_mapping_collection = self.chroma_manager._get_collection(self.collection_name)
+    
+#     def search(self, query: str, n_results: int = 5) -> List[SearchResult]:
+        
+#         response = requests.post("http://localhost:8000/embed-question", 
+#                             json={"question": query})
+        
+#         query_embeddings = response.json()["embedding"]
+
+#         search_results = self.column_mapping_collection.query(
+#             query_embeddings=[query_embeddings],
+#             n_results=n_results,
+#             include=['documents', 'metadatas', 'distances']
+#         )
+        
+#         results = []
+        
+#         if search_results['ids'] and len(search_results['ids'][0]) > 0:
+#             for i, doc_id in enumerate(search_results['ids'][0]):
+#                 distance = search_results['distances'][0][i]
+#                 similarity = 1 / (1 + distance)
+                
+#                 document_text = search_results['documents'][0][i] if search_results['documents'] else ""
+#                 desc_metadata = search_results['metadatas'][0][i] if search_results['metadatas'] else {}
+                
+#                 final_metadata = {
+#                     'title': book_metadata.get('title', '제목 없음'),
+#                     'author': book_metadata.get('author', '저자 미상'),
+#                     'price': book_metadata.get('priceSales', book_metadata.get('price', '가격 정보 없음')),
+#                     'category': book_metadata.get('category', '카테고리 없음'),
+#                     'pub_date': book_metadata.get('pubDate', '출간일 없음'),
+#                     'isbn': isbn,
+#                     'description': document_text,
+#                     'content_type': desc_metadata.get('content_type', 'description'),
+#                     'chunk_index': desc_metadata.get('chunk_index', 0),
+#                     'search_score': similarity,
+#                     'search_type': 'dense'
+#                 }
+                
+#                 result = SearchResult(
+#                     document_id=doc_id,
+#                     content=document_text,
+#                     metadata=final_metadata,
+#                     score=similarity,
+#                     search_type="dense"
+#                 )
+                
+#                 results.append(result)
+                
+#         return results    
+        
+
 class MetadataRetriever(RetrieverStrategy):
     
     def __init__(self, chroma_manager: ChromaDBManager):

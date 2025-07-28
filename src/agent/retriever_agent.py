@@ -10,10 +10,10 @@ from src.config.logger_config import Logger
 
 class RetrieverAgent:
     
-    def __init__(self, chroma_manager: ChromaDBManager, model_name: str = "gpt-4o-mini"):
+    def __init__(self, chroma_manager: ChromaDBManager, llm):
         self.logger = Logger.get()
         self.chroma_manager = chroma_manager
-        self.llm = ChatOpenAI(model=model_name, temperature=0)
+        self.llm = llm
         
         self.memory = ConversationBufferMemory(
             memory_key="chat_history",

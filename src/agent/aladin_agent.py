@@ -9,8 +9,8 @@ from src.prompt.prompt_template import BookSearchPrompts
 
 class AladinAgent:
     
-    def __init__(self):
-        self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    def __init__(self, llm):
+        self.llm = llm
         
         self.memory = ConversationBufferMemory(
             memory_key="chat_history",
