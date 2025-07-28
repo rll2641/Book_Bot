@@ -7,10 +7,10 @@ import time
 
 class SearchNode:
     
-    def __init__(self):
+    def __init__(self, llm, chroma_manager):
         self.logger = Logger.get()
-        self.retriever_agent = RetrieverAgent()
-        self.aladin_agent = AladinAgent()
+        self.retriever_agent = RetrieverAgent(chroma_manager=chroma_manager, llm=llm)
+        self.aladin_agent = AladinAgent(llm=llm)
     
     def retriever_search_node(self, state: GraphState) -> Dict[str, Any]:
             """벡터 DB 검색 노드"""

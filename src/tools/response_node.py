@@ -8,7 +8,7 @@ class ResponseNode:
             """최종 응답 포맷팅 노드"""
             node_start_time = time.time()
             
-            final_response = self.create_final_response(
+            final_response = self._create_final_response(
                 state["original_input"],
                 state.get("retriever_result", {}),
                 state.get("aladin_result", {}),
@@ -22,7 +22,7 @@ class ResponseNode:
                 "execution_times": {**state.get("execution_times", {}), "format_final_response": execution_time}
             }
         
-    def create_final_response(query: str, retriever_result: Dict[str, Any], 
+    def _create_final_response(self, query: str, retriever_result: Dict[str, Any], 
                                 aladin_result: Dict[str, Any], has_books: bool) -> str:
         """최종 응답 생성 (기존과 동일)"""
         response_parts = []

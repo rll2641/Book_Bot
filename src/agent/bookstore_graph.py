@@ -1,25 +1,27 @@
-from typing import cast
+from typing import cast, Dict, Any
 from langgraph.graph import StateGraph, END
-from src.schema.graph_state import GraphState
-from src.tools.book_search_node import *
-from src.tools.preprocessing_node import *
-from src.tools.response_node import *
 import json
+import time
+
+from src.schema.graph_state import GraphState
+from src.tools.book_search_node import SearchNode
+from src.tools.preprocessing_node import PreprocessingNode
+from src.tools.response_node import ResponseNode
+from src.config.logger_config import Logger
 
 # from retriever.retriever import SimpleChromaDBRetriever
 
 class BookstoreGraph:
 
-    def __init__(self, tools: dict):
+    def __init__(self, tools: dict, llm, chroma_manager):
         self.graph = StateGraph(GraphState)
         self.logger = Logger.get()
         # self.retriever = SimpleChromaDBRetriever(collection_name="column_mapping")
         
         p_nodes = PreprocessingNode(tools=tools)
-        s_nodes = SearchNode()
+        s_nodes = SearchNode(llm=llm, chroma_manager=chroma_manager)
         r_nodes = ResponseNode()
         
-        self.graph.add_node("split", p_nodes.split_question_node)
         self.graph.add_node("classify", p_nodes.classify_task_node)
         self.graph.add_node("mapping", p_nodes.keyword_mapping_node)
         self.graph.add_node("nl2sql", p_nodes.nl2sql_node)
@@ -31,13 +33,11 @@ class BookstoreGraph:
         self.graph.add_node("checkResult", s_nodes.check_results_node)
         self.graph.add_node("retrieverSearch", s_nodes.retriever_search_node)
         self.graph.add_node("formatResponse", r_nodes.format_final_response_node)
-        self.graph.add_node("createResponse", r_nodes.create_final_response)
         # self.graph.add_node("intentCondition", self.intent_condition)
         
     def compile(self):
-        self.graph.set_entry_point("split")
+        self.graph.set_entry_point("classify")
 
-        self.graph.add_edge("split", "classify")
         self.graph.add_edge("classify", "intentCondition")
         # self.graph.add_edge("intentCondition", "selectVectorDB")
         # self.graph.add_edge("intentCondition", "retrieverSearch")

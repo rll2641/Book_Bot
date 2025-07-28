@@ -7,20 +7,6 @@ class PreprocessingNode:
     
     def __init__(self, tools):
         self.tools = tools
-    
-    def split_question_node(self, state: GraphState) -> GraphState:
-            res = self.tools["SplitQuestionTool"].invoke(state["original_input"])
-            split_questions = [q.split(". ", 1)[1] for q in res["text"].split("\n")]
-
-            new_state = {
-                **state,
-                "split_questions": split_questions,
-                "current_question_idx": 0
-            }
-
-            print(f"\n[SPLIT] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
-
-            return cast(GraphState, new_state)
 
     def classify_task_node(self, state: GraphState) -> GraphState:
         idx = state["question_idx"]
