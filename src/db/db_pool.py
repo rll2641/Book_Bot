@@ -9,7 +9,7 @@ class DBPool:
             cls._instance = super(DBPool, cls).__new__(cls)
             cls._instance._pool = pooling.MySQLConnectionPool(
                 pool_name="mypool",
-                pool_size=20,
+                pool_size=5,
                 pool_reset_session=True,
                 host="3.34.134.19",
                 user="common",
