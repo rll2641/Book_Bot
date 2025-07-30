@@ -31,7 +31,7 @@ class RdbNode:
             "results_log": state["results_log"] + [f"{idx}: 질의정제 완료"]
         }
     
-        print(f"\n[KEYWORD] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
+        # print(f"\n[KEYWORD] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
 
         return cast(GraphState, new_state)
 
@@ -61,7 +61,7 @@ class RdbNode:
                 "results_log": state["results_log"] + [f"{idx}: NL2SQL 실패"]
             }
         
-        print(f"\n[NL2SQL] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
+        # print(f"\n[NL2SQL] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
 
         return cast(GraphState, new_state)
         
@@ -78,10 +78,10 @@ class RdbNode:
             "results_log": state["results_log"] + [f"{idx}: RDB 조회 완료"],
             "has_books": True
         }
-        try:
-            print(f"\n[RUN QUERY] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
-        except Exception:
-            print(f"\n[RUN QUERY] {new_state}")
+        # try:
+        #     print(f"\n[RUN QUERY] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
+        # except Exception:
+        #     print(f"\n[RUN QUERY] {new_state}")
 
         return cast(GraphState, new_state)
     

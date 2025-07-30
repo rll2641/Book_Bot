@@ -8,6 +8,14 @@ from src.schema.graph_state import GraphState
 
 
 class SearchNode:
+    """
+    Vector DB 에서 책 유사도 검색하는 노드 클래스
+
+    Attributes:
+        logger: 로깅 객체
+        retriever_agnet: Chroma DB 에 검색할 retriever 객체
+        aladin_agent: 알라딘 API 에 검색하는 객체
+    """
     
     def __init__(self, llm, chroma_manager):
         self.logger = Logger.get()
@@ -15,7 +23,23 @@ class SearchNode:
         self.aladin_agent = AladinAgent(llm=llm)
     
     async def retriever_search_node(self, state: GraphState) -> Dict[str, Any]:
-            """벡터 DB 검색 노드"""
+            """
+            벡터 DB 검색 노드
+
+            Args:
+                state(GraphState): 전달받은 그래프 상태
+            
+            Returns:
+                Dict[str, Any]:
+                    - retriver_result : 정상 작동시 
+                        - success
+                        - error
+                        - response
+                        - execution_time_ms
+                    - execution_times
+                    - error_message
+
+            """
             node_start_time = time.time()
             
             try:
@@ -45,8 +69,7 @@ class SearchNode:
                         "response": "벡터 DB 검색 실패",
                         "execution_time_ms": int(execution_time)
                     },
-                    "error_message": str(e),
-                    "execution_times": {**state.get("execution_times", {}), "retriever_search": execution_time}
+                    "error_message": str(e)
                 }
     
     async def aladin_search_node(self, state: GraphState) -> Dict[str, Any]:
@@ -66,7 +89,7 @@ class SearchNode:
             aladin_result["execution_time_ms"] = int(execution_time)
             
             return {
-                "aladin_result": aladin_result,
+                "aladin_result": [aladin_result],
                 "execution_times": {**state.get("execution_times", {}), "aladin_search": execution_time}
             }
             
@@ -74,12 +97,11 @@ class SearchNode:
             execution_time = (time.time() - node_start_time) * 1000
             self.logger.error(f"알라딘 API 검색 중 오류: {str(e)}")
             return {
-                "aladin_result": {
+                "aladin_result": [{
                     "success": False,
                     "error": str(e),
                     "response": "알라딘 API 검색 실패",
                     "execution_time_ms": int(execution_time)
-                },
-                "error_message": state.get("error_message", "") + f"; API 오류: {str(e)}",
-                "execution_times": {**state.get("execution_times", {}), "aladin_search": execution_time}
+                }],
+                "error_message": state.get("error_message", "") + f"; API 오류: {str(e)}"
             }

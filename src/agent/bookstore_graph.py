@@ -1,5 +1,6 @@
 from langgraph.graph import StateGraph, END
 import asyncio
+from langgraph.graph.state import CompiledStateGraph
 
 from src.schema.graph_state import GraphState
 from src.tools.book_search_node import SearchNode
@@ -10,25 +11,57 @@ from src.retriever.simple_chromadb_retriever import SimpleChromaDBRetriever
 
 
 class BookstoreGraph:
+    """
+    LangGraph 정의 클래스
+
+    Attributes:
+        graph: LangGraph 객체
+        logger: 로깅 객체
+    """
 
     def __init__(self, tools: dict, llm, chroma_manager):
+        """
+        LangGraph 초기화 함수
+
+        생성한 노드:
+            - 키워드 매핑
+            - NL2SQL
+            - RDB 조회
+            - 알라딘 API 조회
+            - Vector DB 조회
+            - 최종 답변 생성
+            - 병렬 실행
+
+        Args:
+            tools(dict): 사용할 Tool들
+            llm(BaseLanguageModel): LLM 모델 객체
+            chroma_manager: Chroma DB Client 객체
+        """
+        
         self.graph = StateGraph(GraphState)
         self.logger = Logger.get()
         retriever = SimpleChromaDBRetriever(collection_name="column_mapping")
         
-        self.p_nodes = RdbNode(tools=tools, retriever=retriever)
-        self.s_nodes = SearchNode(llm=llm, chroma_manager=chroma_manager)
+        p_nodes = RdbNode(tools=tools, retriever=retriever)
+        s_nodes = SearchNode(llm=llm, chroma_manager=chroma_manager)
         r_nodes = ResponseNode()
         
-        self.graph.add_node("mapping", self.p_nodes.keyword_mapping_node)
-        self.graph.add_node("nl2sql", self.p_nodes.nl2sql_node)
-        self.graph.add_node("execQuery", self.p_nodes.execute_query_node)
-        self.graph.add_node("aladinSearch", self.s_nodes.aladin_search_node)
-        self.graph.add_node("retrieverSearch", self.s_nodes.retriever_search_node)
+        self.graph.add_node("mapping", p_nodes.keyword_mapping_node)
+        self.graph.add_node("nl2sql", p_nodes.nl2sql_node)
+        self.graph.add_node("execQuery", p_nodes.execute_query_node)
+        self.graph.add_node("aladinSearch", s_nodes.aladin_search_node)
+        self.graph.add_node("retrieverSearch", s_nodes.retriever_search_node)
         self.graph.add_node("formatResponse", r_nodes.format_final_response_node)
         self.graph.add_node("parellel", lambda state: state)
         
-    def compile(self):
+    def compile(self) -> CompiledStateGraph:
+        """
+        노드간 관계 정의 후 LangGraph 컴파일 함수
+
+        Returns:
+            LangGraph 실행 객체
+        """
+
         self.graph.set_entry_point("parellel")
 
         self.graph.add_conditional_edges("parellel", self.parallel)
@@ -36,20 +69,24 @@ class BookstoreGraph:
         self.graph.add_edge("mapping", "nl2sql")
         self.graph.add_edge("nl2sql", "execQuery")
         self.graph.add_edge("execQuery", "formatResponse")
-        
-        self.graph.add_edge(["execQuery", "retrieverSearch", "aladinSearch"], "formatResponse")
+
+        self.graph.add_edge("retrieverSearch", "formatResponse")
+        self.graph.add_edge("aladinSearch", "formatResponse")
+
         self.graph.add_edge("formatResponse", END)
 
         return self.graph.compile()
     
     def parallel(self, state: GraphState) -> list:
-        return ["mapping", "aladinSearch", "retrieverSearch"]
-        
-    # def loop_controller_node(self, state: GraphState) -> GraphState:
-    #     if state["retry"]:
-    #         new_state = {**state, "loop_decision": "classify"}
-    #     else:
-    #         new_state = {**state, "loop_decision": "END"}
+        """
+        병렬 실행 정의 함수
 
-    #     return cast(GraphState, new_state)
+        Args:
+            state(GraphState): 사용하지 않지만 노드 정의에 필요
+
+        Returns:
+            list: 병렬 실행할 노드 이름 리스트
+        """
+
+        return ["mapping", "aladinSearch", "retrieverSearch"]
 

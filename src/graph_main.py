@@ -3,16 +3,20 @@ from pathlib import Path
 import ray
 from langchain_openai import ChatOpenAI
 import traceback
+from typing import Dict
 
 from db.db_pool import DBPool
 from src.agent.bookstore_graph import BookstoreGraph
-from src.schema.graph_state import create_initial_state
+from src.schema.graph_state import GraphState
 from src.tools.tools import *
 from src.db.chroma_manager import ChromaDBManager
 from src.agent.custom_parser import CustomParser
 
-def init_worker():
-    """워커 프로세스 초기화 함수"""
+def init_worker() -> None:
+    """
+    워커 환경설정 함수
+    """
+
     # 환경변수 로딩 (각 워커에서 독립적으로)
     dotenv_path = Path("src/config/.env")
     load_dotenv(dotenv_path=dotenv_path)
@@ -21,9 +25,22 @@ def init_worker():
 
 @ray.remote
 class BookstoreWorker:
-    """Ray Actor를 사용한 워커 클래스"""
+    """
+    Ray Actor를 사용한 Worker 클래스
+
+    Attributes:
+        llm(BaseLanguageModel): LLM 모델 객체
+        chroma_manager: Chroma 연결 및 관리 객체
+        tool_map: 사용할 Tool 정의 해놓은 Dictionary
+        graph: LangGraph 객체
+        app: LangGraph 실행 객체
+    """
+
     def __init__(self):
-        # 워커 초기화
+        """
+        Worker 초기화 함수
+        """
+
         init_worker()
         # LLM 및 Chroma manager 초기화 (워커 내부에서)
         self.llm = ChatOpenAI(model="gpt-4o", temperature=0, verbose=True)
@@ -38,27 +55,57 @@ class BookstoreWorker:
         )
         self.app = self.graph.compile()
 
-    def _create_tools(self):
-        """도구 생성 메서드"""
+    def _create_tools(self) -> Dict:
+        """
+        Tool 생성 메서드
+
+        Returns:
+            dict: 사용할 Tool 정의 해놓은 Dictionary
+        """
+
         keyword_mapping_tool = make_sql_query_tool(llm=self.llm)
         sql_generate_tool = make_generate_sql_tool(llm=self.llm)
+
         return {
             "KeywordMappingTool": keyword_mapping_tool,
             "SqlGenerateTool": sql_generate_tool,
             "RunSqlTool": run_sql_tool
         }
     
-    async def process_question(self, question: str):
-        """질문 처리 메서드"""
+    async def process_question(self, question: str) -> Dict:
+        """
+        질문 처리 메서드
+
+        Args:
+            question(str): 사용자 질문
+        
+        Returns:
+            dict: LangGraph 실행 결과 Dictionary
+                - success(bool): 성공 여부
+                - question(str): 분리된 사용자 질문
+                - result(str): 최종 실행 결과
+                - error(str): 에러 발생한 경우 Stack Trace
+        """
+
         try:
-            initial_state = create_initial_state(original_input=question)
+            # initial_state = create_initial_state(original_input=question)
+            initial_state = GraphState(original_input=question, question_idx=0, results_log=[], has_books=False)
             final_state = await self.app.ainvoke(initial_state)
             return {"success": True, "question": question, "result": final_state}
         except Exception:
             return {"success": False, "question": question, "error": str(traceback.format_exc())}
         
-def main(user_input: str):
-    """Ray Actor를 사용한 병렬처리"""
+def main(user_input: str) -> str | None:
+    """
+    메인함수 - Ray Actor를 사용한 병렬처리
+
+    Args:
+        user_input(str): 사용자 질문
+
+    Returns:
+        str: 재질문 할 경우, 생성된 재질문 응답
+    """
+
     # Ray 초기화
     if not ray.is_initialized():
         ray.init()
@@ -117,7 +164,7 @@ def main(user_input: str):
     finally:
         ray.shutdown()
 
-user_input = "셜록홈즈 시리즈 몇 권 있는지도 알려줘. 그리고 백엔드 관련 책도 알려줘. 그리고 우울할 때 보면 좋은 책 알려줘."
+# user_input = "셜록홈즈 시리즈 몇 권 있는지도 알려줘. 그리고 백엔드 관련 책도 알려줘. 그리고 우울할 때 보면 좋은 책 알려줘."
 user_input = "파이썬 입문자용 기초 프로그래밍 이해 책 검색하고 그 책 요약해줘"
 
 print("==================== START ====================")

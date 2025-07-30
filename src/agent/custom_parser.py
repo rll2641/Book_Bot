@@ -59,12 +59,16 @@ class CustomParser(PlanOutputParser):
         """
         주어진 '''json\n{...}\n''' 형태의 문자열을 파싱하여 dict로 반환합니다.
         """
-        # 1. ```json 또는 ``` 제거
+        # ```json 태그 제거
         clean = re.sub(r"^```json\n|```$", "", code_block.strip(), flags=re.MULTILINE)
-        
-        # 2. JSON 파싱
+
+        # 여러 JSON 객체가 포함되어 있을 경우 첫 번째 {} 블록만 파싱
         try:
-            return json.loads(clean)
+            # 중괄호로 시작하고 끝나는 가장 작은 JSON 객체만 추출
+            json_match = re.search(r"\{.*?\}", clean, flags=re.DOTALL)
+            if json_match:
+                return json.loads(json_match.group(0))
+            raise ValueError("JSON 객체를 찾을 수 없습니다.")
         except json.JSONDecodeError as e:
             raise ValueError(f"JSON 파싱 실패: {e}")
         
