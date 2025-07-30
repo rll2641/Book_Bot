@@ -4,7 +4,7 @@ from typing import List
 from langchain.base_language import BaseLanguageModel
 
 from src.util.prompt_from_db import create_prompt
-from db.rdb.db_pool import DBPool
+from src.db.rdb.db_pool import DBPool
 
 
 def make_final_response_tool(llm: BaseLanguageModel) -> BaseTool:

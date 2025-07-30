@@ -1,7 +1,6 @@
 from typing import Dict, Any
-import time
 
-from graph.state.graph_state import GraphState
+from src.graph.state.graph_state import GraphState
 
 
 class ResponseNode:
@@ -17,7 +16,7 @@ class ResponseNode:
     
     def format_final_response_node(self, state: GraphState) -> Dict[str, Any]:
         """최종 응답 포맷팅 노드""" 
-               
+
         final_response = self.final_response_tool.invoke({
                         "question": state["original_input"],
                         "aladin_result": state["aladin_result"],
