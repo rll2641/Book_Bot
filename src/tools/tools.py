@@ -3,8 +3,8 @@ from langchain_core.tools import BaseTool, StructuredTool
 from typing import List
 from langchain.base_language import BaseLanguageModel
 
-from src.prompt.prompt_from_db import create_prompt
-from src.db.db_pool import DBPool
+from src.util.prompt_from_db import create_prompt
+from db.rdb.db_pool import DBPool
 
 
 def make_decide_requestion_tool(llm: BaseLanguageModel) -> BaseTool:

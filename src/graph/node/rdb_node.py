@@ -1,8 +1,8 @@
 from typing import cast
 import json
 
-from src.schema.graph_state import GraphState
-from src.agent.custom_parser import CustomParser
+from graph.state.graph_state import GraphState
+from util.custom_parser import CustomParser
 
 
 class RdbNode:

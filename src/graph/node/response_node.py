@@ -1,7 +1,7 @@
 from typing import Dict, Any
 import time
 
-from src.schema.graph_state import GraphState
+from graph.state.graph_state import GraphState
 
 
 class ResponseNode:

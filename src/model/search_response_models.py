@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
+from typing import List, Optional
 from datetime import datetime
 from enum import Enum
 
@@ -69,3 +69,5 @@ class SystemInfo(BaseModel):
     workflow_info: WorkflowInfo = Field(description="워크플로우 구성 정보")
     health_status: HealthStatus = Field(description="시스템 건강 상태")
     statistics: SearchStatistics = Field(description="검색 통계")
+
+    

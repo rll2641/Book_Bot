@@ -1,6 +1,10 @@
 from mysql.connector import pooling
 
 class DBPool:
+    """
+    MySQL DB pool 정의 클래스
+    """
+    
     _instance = None
     _pool = None
 

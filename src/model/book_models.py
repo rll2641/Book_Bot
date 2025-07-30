@@ -1,12 +1,12 @@
 from pydantic import BaseModel, Field
 from typing import List, Dict, Any
 
-'''
-    클래스 정의 : 크로마 DB 저장 응답 객체 ()
-    메서드 정의 : 
-        각 응답 상황 별 메서드 정의
-'''
+
 class BookResult(BaseModel):
+    """
+    크로마 DB 저장 응답 클래스
+        각 응답 상황 별 함수 정의
+    """
     
     total_books: int = Field(description="총 처리 대상 책 수")
     success_count: int = Field(description="성공한 책의 수")
@@ -44,3 +44,4 @@ class BookResult(BaseModel):
             total_chunks_saved = 0,
             failed_books = [{'title': 'Unknown', 'isbn': 'Unknown', 'error': error_message}]
         )
+    

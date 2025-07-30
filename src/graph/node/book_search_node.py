@@ -4,7 +4,7 @@ import time
 from src.config.logger_config import Logger
 from src.agent.retriever_agent import RetrieverAgent
 from src.agent.aladin_agent import AladinAgent
-from src.schema.graph_state import GraphState
+from graph.state.graph_state import GraphState
 
 
 class SearchNode:
@@ -30,16 +30,18 @@ class SearchNode:
                 state(GraphState): 전달받은 그래프 상태
             
             Returns:
-                Dict[str, Any]:
-                    - retriver_result : 정상 작동시 
-                        - success
-                        - error
-                        - response
-                        - execution_time_ms
-                    - execution_times
-                    - error_message
-
+                Dict[str, Any]: 그래프 상태 객체로 전달
+                    - retriever_result(dict):
+                        - success(bool): 성공 여부
+                        - query(str): 분리된 사용자 질문
+                        - response: Agent 호출 결과값(AIMessage...)
+                        - chat_history(list(BaseMessage)): 메모리에 저장된 Agent 대화 기록
+                        - execution_time_ms: 실행 시간 (밀리초)
+                        - error: 에러 메세지
+                    - execution_times: 실행 시간 (밀리초)
+                    - error_message: 에러 메세지
             """
+            
             node_start_time = time.time()
             
             try:
@@ -73,7 +75,26 @@ class SearchNode:
                 }
     
     async def aladin_search_node(self, state: GraphState) -> Dict[str, Any]:
-        """알라딘 API 검색 노드"""
+        """
+        알라딘 API 검색 노드
+
+        Args:
+            state(GraphState): 전달받은 그래프 상태
+        
+        Returns:
+            Dict[str, Any]: 그래프 상태 객체로 전달
+                - aladin_result(dict):
+                    - success(bool): 성공 여부
+                    - query(str): 분리된 사용자 질문
+                    - response: Agent 호출 결과값(AIMessage...)
+                    - chat_history(list(BaseMessage)): 메모리에 저장된 Agent 대화 기록
+                    - execution_time_ms: 실행 시간 (밀리초)
+                    - error: 에러 메세지
+                    - source: "aladin_api" 로 고정값
+                - execution_times: 실행 시간 (밀리초)
+                - error_message: 에러 메세지
+        """
+
         node_start_time = time.time()
         
         try:

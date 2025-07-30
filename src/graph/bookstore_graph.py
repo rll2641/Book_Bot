@@ -1,15 +1,14 @@
 from langgraph.graph import StateGraph, END
-import asyncio
 from langgraph.graph.state import CompiledStateGraph
 
-from src.schema.graph_state import GraphState
-from src.tools.book_search_node import SearchNode
-from tools.rdb_node import RdbNode
-from src.tools.response_node import ResponseNode
+from src.graph.state.graph_state import GraphState
+from src.graph.node.book_search_node import SearchNode
+from src.graph.node.rdb_node import RdbNode
+from src.graph.node.response_node import ResponseNode
 from src.config.logger_config import Logger
 from src.retriever.simple_chromadb_retriever import SimpleChromaDBRetriever
 
-
+# TODO: SimpleChromaDBRetriever 삭제
 class BookstoreGraph:
     """
     LangGraph 정의 클래스

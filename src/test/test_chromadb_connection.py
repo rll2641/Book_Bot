@@ -11,7 +11,7 @@ class TestChromaConnection:
     @patch('src.tools.chroma_manager.chromadb.HttpClient')
     def test_connection_success(self, mock_http_client):
         """연결 성공 테스트"""
-        from db.chroma_manager import ChromaDBManager
+        from db.vector_db.chroma_manager import ChromaDBManager
         
         # Mock 설정
         mock_client = Mock()
@@ -40,7 +40,7 @@ class TestChromaConnection:
     @patch('src.tools.chroma_manager.chromadb.HttpClient')
     def test_connection_with_ssl(self, mock_http_client):
         """SSL 옵션으로 연결 테스트"""
-        from db.chroma_manager import ChromaDBManager
+        from db.vector_db.chroma_manager import ChromaDBManager
         
         # Mock 설정
         mock_client = Mock()
@@ -69,7 +69,7 @@ class TestChromaConnection:
     @patch('src.tools.chroma_manager.chromadb.HttpClient')
     def test_connection_error(self, mock_http_client):
         """연결 오류 테스트"""
-        from db.chroma_manager import ChromaDBManager
+        from db.vector_db.chroma_manager import ChromaDBManager
         
         # Mock 설정 (heartbeat 실패)
         mock_client = Mock()
@@ -83,7 +83,7 @@ class TestChromaConnection:
     @patch('src.tools.chroma_manager.chromadb.HttpClient')
     def test_default_collections_setup(self, mock_http_client):
         """기본 컬렉션 설정 테스트"""
-        from db.chroma_manager import ChromaDBManager
+        from db.vector_db.chroma_manager import ChromaDBManager
         
         # Mock 설정
         mock_client = Mock()
@@ -105,7 +105,7 @@ class TestChromaConnection:
     @patch('src.tools.chroma_manager.chromadb.HttpClient')
     def test_client_creation_parameters(self, mock_http_client):
         """클라이언트 생성 파라미터 테스트"""
-        from db.chroma_manager import ChromaDBManager
+        from db.vector_db.chroma_manager import ChromaDBManager
         
         # Mock 설정
         mock_client = Mock()
