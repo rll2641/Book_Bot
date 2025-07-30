@@ -1,7 +1,7 @@
 from langchain.prompts import PromptTemplate
 import json
 
-from src.db.prompt_template_db import find_template_by_name
+from db.rdb.prompt_template.prompt_template_db import find_template_by_name
 
 
 def create_prompt(template_name):

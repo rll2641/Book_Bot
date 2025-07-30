@@ -1,5 +1,5 @@
 import pytest
-from src.db.db_pool import DBPool
+from db.rdb.db_pool import DBPool
 from mysql.connector import errors
 
 @pytest.fixture(scope="module")

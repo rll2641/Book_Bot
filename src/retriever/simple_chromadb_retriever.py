@@ -1,18 +1,19 @@
-# Retriever 개념 및 역할
-# 벡터 공간에서의 근접성(유사도) 검색.
-# 유사한 벡터(문서)가 여러 개 나오면 상위 N개를 뽑아 리턴.
-# 사용자의 원래 질문을 더 구체적이고 풍부하게 보강/ 정제
-
 from typing import List
 from langchain.schema import Document
 from langchain.schema.retriever import BaseRetriever
 import requests
 
-from db.chroma_manager import ChromaDBManager
+from db.vector_db.chroma_manager import ChromaDBManager
 
 
+# TODO: 삭제하기
 class SimpleChromaDBRetriever(BaseRetriever):
-    """간단한 ChromaDB 리트리버"""
+    """
+    Retriever 개념 및 역할
+    벡터 공간에서의 근접성(유사도) 검색.
+    유사한 벡터(문서)가 여러 개 나오면 상위 N개를 뽑아 리턴.
+    사용자의 원래 질문을 더 구체적이고 풍부하게 보강/ 정제
+    """
 
     def __init__(self, collection_name: str, n_results: int = 5):
         """

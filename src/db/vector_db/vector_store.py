@@ -1,20 +1,23 @@
 import traceback
-from src.config.logger_config import Logger
 from typing import Dict, Any, List
-from src.tools.chunking import BookChunkingStrategy
-from src.tools.embed_manager import BookEmbeddingManager 
-from db.chroma_manager import ChromaDBManager
+
+from src.config.logger_config import Logger
+from tools.embedding.chunking import BookChunkingStrategy
+from tools.embedding.embed_manager import BookEmbeddingManager 
+from src.db.vector_db.chroma_manager import ChromaDBManager
 from src.config.data_conversion import ChromaDBConversion
 from src.model.response_model import ApiResponse
 from src.model.book_models import BookResult
 
-'''
-    클래스 정의 : 벡터 저장소 
-    메서드 정의 : 
-        save_store_book : 청킹 -> 임베딩 -> 크로마DB 저장
-        chunks_to_chroma : 크로마 DB 저장
-'''
+
 class VectorStore:
+    """
+    Vector 저장소 
+
+    Functions: 
+        save_store_book: 청킹 -> 임베딩 -> 크로마DB 저장
+        chunks_to_chroma: 크로마 DB 저장
+    """
     
     def __init__(self, db_manager: ChromaDBManager):
         self.db_manager = db_manager
@@ -158,3 +161,4 @@ class VectorStore:
                 'status': 'error',
                 'message': str(e)
             }
+        

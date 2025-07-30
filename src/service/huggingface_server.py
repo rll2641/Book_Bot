@@ -2,16 +2,21 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from typing import List
 from contextlib import asynccontextmanager
+
 from src.config.logger_config import Logger
 
 try:
-    from src.tools.embed_manager import BookEmbeddingManager
-    from src.tools.embedding_strategy import QuestionEmbeddingStrategy
+    from tools.embedding.embed_manager import BookEmbeddingManager
+    from tools.embedding.embedding_strategy import QuestionEmbeddingStrategy
 except ImportError:
-
     print("Warning: src.tools 모듈을 찾을 수 없습니다. 로컬 테스트 모드로 실행합니다.")
     BookEmbeddingManager = None
     QuestionEmbeddingStrategy = None
+
+"""
+FastAPI 로 hugginface server 구동
+"""
+
 
 logger = Logger.get()
 
@@ -20,7 +25,9 @@ question_strategy = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """서버 시작/종료 시 실행되는 lifespan 이벤트 핸들러"""
+    """
+    서버 시작/종료 시 실행되는 lifespan 이벤트 핸들러
+    """
 
     global embedding_manager, question_strategy
     
@@ -180,3 +187,4 @@ async def get_available_strategies():
         "available_strategies": strategies_info,
         "current_question_strategy": "user_question"
     }
+

@@ -3,12 +3,14 @@ from typing import Optional, TypeVar, Generic
 from datetime import datetime
 from enum import Enum
 
+
 T = TypeVar('T')
 
-'''
-    클래스 정의 : 응답 상태 정의 (ENUM)
-'''
 class ResponseStatus(str, Enum):
+    """
+    응답 상태 정의 (ENUM)
+    """
+
     SUCCESS = "success"
     ERROR = "error"
     PARTIAL_SUCCESS = "partial_success"

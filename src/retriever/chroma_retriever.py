@@ -1,14 +1,16 @@
-from src.db.chroma_manager import ChromaDBManager
-from src.config.logger_config import Logger
 from typing import Any, List, Dict
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.documents import Document
 from langchain_core.callbacks import CallbackManagerForRetrieverRun
-from src.model.retriever_models import *
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 import requests
-from datetime import datetime
+
+from src.db.vector_db.chroma_manager import ChromaDBManager
+from src.config.logger_config import Logger
+from src.model.retriever_models import *
+
+
 
 @dataclass
 class SearchResult:

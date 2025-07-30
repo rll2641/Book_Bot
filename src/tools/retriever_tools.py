@@ -2,22 +2,41 @@ from langchain.tools import BaseTool
 from langchain_openai import ChatOpenAI
 from langchain.prompts import PromptTemplate
 from langchain.output_parsers import PydanticOutputParser
-from src.retriever.chroma_retriever import MetadataRetriever, DescriptionRetriever, HybridRetriever
-from src.model.retriever_models import *
-from src.db.chroma_manager import ChromaDBManager
-from src.prompt.prompt_template import BookSearchPrompts
 from typing import Any
 import json
 
+from src.retriever.chroma_retriever import MetadataRetriever, HybridRetriever
+from src.model.retriever_models import *
+from src.util.prompt_template import BookSearchPrompts
+
+
 class FilterMakerTool(BaseTool):
+    """
+    사용자의 자연어 질문을 분석하여 검색 전략과 메타데이터 필터를 생성하는 Tool
+
+    Attributes:
+        name(str): Tool 이름
+        description(str): Tool 설명
+    """
     
     name: str = "filter_maker"
     description: str = "사용자의 자연어 질문을 분석하여 검색 전략과 메타데이터 필터를 생성합니다..."
 
     def _run(self, user_query: str) -> str:
+        """
+        프롬프트, LLM 모델, Parser 으로 Chain 구성하여 결과 반환하는 함수
+
+        Args:
+            user_query(str): 사용자 질문
+        
+        Returns:
+            str: LLM 응답
+        """
+
         try:
             llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
             parser = PydanticOutputParser(pydantic_object=QueryAnalysis)
+
             prompts = BookSearchPrompts()
             prompt_template_info = prompts.templates["query_parser"]
             prompt = PromptTemplate(
@@ -25,8 +44,10 @@ class FilterMakerTool(BaseTool):
                 input_variables=prompt_template_info.input_variables,
                 partial_variables={"format_instructions": parser.get_format_instructions()}
             )
+
             chain = prompt | llm | parser
             result = chain.invoke({"user_query": user_query})
+
             return json.dumps(result.dict(), ensure_ascii=False, indent=2)
         except Exception as e:
             fallback = QueryAnalysis(
@@ -38,6 +59,14 @@ class FilterMakerTool(BaseTool):
             return json.dumps(fallback.dict(), ensure_ascii=False, indent=2)
 
 class MetadataSearchTool(BaseTool):
+    """
+    메타데이터 필터를 사용한 정확한 조건 검색을 수행하는 Tool
+
+    Attributes:
+        name(str): Tool 이름
+        description(str): Tool 설명
+        metadata_retriever: Vector DB 에서 메타데이터를 검색하는 Retriever
+    """
     
     name: str = "metadata_search"
     description: str = "메타데이터 필터를 사용한 정확한 조건 검색을 수행합니다. filter_maker의 전체 출력을 JSON 문자열로 입력받습니다."
@@ -45,8 +74,21 @@ class MetadataSearchTool(BaseTool):
     metadata_retriever: MetadataRetriever
 
     def _run(self, search_request_json: str) -> str:
-        try:
+        """
+        filtermaker 의 결과값으로 Vector DB 에 검색하여 결과 반환하는 함수
 
+        Args:
+            search_request_json(str): filter_maker 로 만든 filter string
+        
+        Returns:
+            str: Vector DB 조회 결과
+                - search_type: 검색 대상
+                - total_found: 검색 결과 개수
+                - results: 검색 결과
+                - error: 에러 메세지
+        """
+
+        try:
             analysis_data = json.loads(search_request_json)
             query_analysis = QueryAnalysis(**analysis_data)
             
@@ -73,6 +115,14 @@ class MetadataSearchTool(BaseTool):
             return json.dumps({"error": f"메타데이터 검색 실패: {str(e)}", "search_type": "metadata"}, ensure_ascii=False)
 
 class DescriptionSearchTool(BaseTool):
+    """
+    메타데이터 필터를 사용한 정확한 조건 검색을 수행하는 Tool
+
+    Attributes:
+        name(str): Tool 이름
+        description(str): Tool 설명
+        description_retriever: Vector DB 에서 description 를 검색하는 Retriever
+    """
 
     name: str = "description_search"
     description: str = "도서의 설명/내용을 기반으로 의미적 검색을 수행합니다. 감정적이거나 추상적인 표현으로 책을 찾을 때 사용하세요."
@@ -83,6 +133,22 @@ class DescriptionSearchTool(BaseTool):
         self.description_retriever = description_retriever
     
     def _run(self, query: str, n_results: int = 5) -> str:
+        """
+        filtermaker 의 결과값으로 Vector DB 에 검색하여 결과 반환하는 함수
+
+        Args:
+            query(str): filter_maker 로 만든 filter string
+            n_results(int): 검색 결과 개수
+        
+        Returns:
+            str: Vector DB 조회 결과
+                - search_type: 검색 대상
+                - total_found: 검색 결과 개수
+                - results: 검색 결과
+                - message: 메세지
+                - error: 에러 메세지
+        """
+
         try:
             if query.startswith('{') and query.endswith('}'):
                 parsed_query = json.loads(query)
@@ -154,13 +220,40 @@ class DescriptionSearchTool(BaseTool):
             }, ensure_ascii=False, indent=2)
 
 class HybridSearchTool(BaseTool):
+    """
+    메타데이터와 내용을 결합한 하이브리드 검색을 수행하는 Tool
+
+    Attributes:
+        name(str): Tool 이름
+        description(str): Tool 설명
+        hybrid_retriever: Vector DB 에서 description 과 메타데이터를 검색하는 Retriever
+    """
+
     name: str = "hybrid_search"
     description: str = "메타데이터와 내용을 결합한 하이브리드 검색을 수행합니다. JSON 형식의 입력을 받습니다."
     
     hybrid_retriever: HybridRetriever
 
-    def _run(self, query: str, n_results: int = 5, filters: dict = None, 
+    def _run(self, query: str, n_results: int = 5, filters=None, 
              metadata_weight: float = 0.6, description_weight: float = 0.4) -> str:
+        """
+        filtermaker 의 결과값으로 Vector DB 에 검색하여 결과 반환하는 함수
+
+        Args:
+            query(str): filter_maker 로 만든 filter string
+            n_results(int): 조회할 데이터 개수
+            filters(dict): filter dictionary
+            metadata_weight(float): 메타데이터 유사도 가중치
+            description_weight(float): description 유사도 가중치
+        
+        Returns:
+            str: Vector DB 조회 결과
+                - search_type: 검색 대상
+                - total_found: 검색 결과 개수
+                - results: 검색 결과
+                - error: 에러 메세지
+        """
+
         try:
             
             filter_obj = None
@@ -204,3 +297,4 @@ class HybridSearchTool(BaseTool):
             error_msg = f"하이브리드 검색 실패: {str(e)}"
             print(f"[ERROR] {error_msg}")
             return json.dumps({"error": error_msg, "search_type": "hybrid"}, ensure_ascii=False)
+        

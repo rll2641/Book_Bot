@@ -1,10 +1,19 @@
 from langchain_core.tools import BaseTool
 from pydantic import Field
-from typing import Type
-from pydantic import BaseModel
-from src.aladin.aladin_manager import AladinAPIManager
+
+from src.tools.aladin_manager import AladinAPIManager
+
 
 class AladinSearchTool(BaseTool):
+    """
+    알라딘 API를 사용하여 도서를 검색하는 Tool
+    벡터DB에서 찾지 못한 경우 외부 API로 최신 도서 정보를 검색할 때 사용한다.
+
+    Attributes:
+        name(str): Tool 이름
+        description(str): Tool 설명
+        api_manager: 알라딘 API 통신 객체
+    """
     
     name: str = "aladin_api_search"
     description: str = """
@@ -21,6 +30,15 @@ class AladinSearchTool(BaseTool):
         super().__init__(api_manager = api_manager, **kwargs)
         
     def _run(self, user_query: str) -> str:
+        """
+        알라딘 API 를 사용해서 도서 검색 결과를 반환하는 함수
+
+        Args:
+            user_query(str): 사용자 질문
+
+        Returns:
+            str: 알라딘 API 응답
+        """
         
         books = self.api_manager.search_books(user_query)
         
@@ -46,3 +64,4 @@ class AladinSearchTool(BaseTool):
             result += f"... 외 {len(books) - 10}건 더 있습니다.\n"
         
         return result
+    

@@ -1,17 +1,18 @@
 from typing import List, Dict, Any
-from src.tools.embedding_strategy import *
 
-'''
-    임베딩 전략 매니저 클래스
-    
-    클래스 정의 : 
-        도서 데이터 임베딩 관리자
-    메서드 정의 : 
-        get_strategy : 콘텐츠 타입에 따른 최적 전략 반환
-        embed_chunks : 청킹된 데이터를 전략별로 임베딩
-        embed_metadata_separated : 메타데이터를 필드별로 분리 임베딩
-'''
+from tools.embedding.embedding_strategy import *
+
+
 class BookEmbeddingManager:
+    """
+    임베딩 전략 매니저 클래스(도서 데이터 임베딩 관리자)
+    
+    Functions: 
+        get_strategy: 콘텐츠 타입에 따른 최적 전략 반환
+        embed_chunks: 청킹된 데이터를 전략별로 임베딩
+        embed_metadata_separated: 메타데이터를 필드별로 분리 임베딩
+    """
+
     def __init__(self):
         self.strategies = {
             'metadata': MetaDataEmbeddingStrategy(),      
@@ -96,3 +97,5 @@ class BookEmbeddingManager:
             metadata_embeddings['embedding_dimension'] = strategy.get_dimension()
         
         return metadata_embeddings
+    
+    

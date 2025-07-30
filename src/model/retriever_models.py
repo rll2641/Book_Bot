@@ -30,3 +30,5 @@ class QueryAnalysis(BaseModel):
     metadata_filters: Optional[MetadataFilters] = None
     search_keywords: str = Field(description="핵심 검색 키워드 (필터 조건 제외)")
     n_results: int = Field(default=5, description="검색 결과 수")
+
+    

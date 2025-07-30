@@ -1,26 +1,20 @@
 import traceback
 import time
-import torch
 import argparse
-from sentence_transformers import SentenceTransformer
-from sentence_transformers.util import cos_sim
 from typing import Dict, Any, List
+
 from src.config.logger_config import Logger
-from src.db.db_pool import DBPool
-from db.chroma_manager import ChromaDBManager
-from src.tools.vector_store import VectorStore
+from src.db.rdb.db_pool import DBPool
+from src.db.vector_db.chroma_manager import ChromaDBManager
+from src.db.vector_db.vector_store import VectorStore
 from src.model.book_models import BookResult
 from src.model.response_model import ApiResponse, ResponseStatus
 
-'''
-    클래스 정의 : MySQL 데이터 -> ChroamaDB 데이터 이관 파이프라인
-    
-    메서드 정의 : 
-        fetch_books_from_mysql : Mysql에서 도서 정보 가져오기
-        process_single_book : 단일 도서에 대한 데이터 이관
-        process_all_book : 모든 도서에 대한 데이터 이관
-'''
+
 class BookVectorPipeline:
+    """
+    MySQL 데이터 -> ChroamaDB 데이터 이관용 함수 정의 클래스
+    """
     
     def __init__(self):
         self.db_pool = DBPool()
@@ -29,6 +23,15 @@ class BookVectorPipeline:
         self.logger = Logger.get()
         
     def fetch_books_from_mysql(self, limit: int = None) -> List[Dict[str, Any]]:
+        """
+        Mysql에서 도서 정보 가져오기
+
+        Args:
+            limit(int): 조회할 데이터 개수
+
+        Returns:
+            List[Dict[str, Any]]: 조회한 도서 목록
+        """
         
         try:
             connection = self.db_pool.get_connection()
@@ -69,6 +72,16 @@ class BookVectorPipeline:
                 connection.close()
     
     def process_single_book(self, book_data: Dict[str, Any]) -> ApiResponse[BookResult]:
+        """
+        단일 도서에 대한 데이터 이관
+
+        Args:
+            book_data(Dict[str, Any]): 책 정보
+        
+        Returns:
+            ApiResponse[BookResult]: Vector DB 저장 결과
+        """
+
         try:
             self.logger.info(f"도서 처리 시작: {book_data.get('book_title', 'Unknown')}")
             result = self.vector_store.save_store_book(book_data)
@@ -85,6 +98,17 @@ class BookVectorPipeline:
             return ApiResponse.error(message=str(e))
 
     def process_books_in_batches(self, batch_size: int = 1000, limit: int = None) -> ApiResponse[BookResult]:
+        """
+        모든 도서에 대한 데이터 이관
+
+        Args:
+            batch_size(int): Batch 로 처리할 크기
+            limit(int): RDB 에서 조회할 데이터 개수
+
+        Returns:
+            ApiResponse[BookResult]: Vector DB 저장 결과
+        """
+
         try:
             books = self.fetch_books_from_mysql(limit)
             if not books:
@@ -100,7 +124,12 @@ class BookVectorPipeline:
             self.logger.error(f"배치 처리 중 오류 발생: {str(e)}")
             return ApiResponse.error(message=str(e))
 
+
 def main():
+    """
+    MySQL 데이터 -> ChroamaDB 데이터 이관 파이프라인
+    """
+
     parser = argparse.ArgumentParser(description='도서 벡터화 파이프라인')
     parser.add_argument('--batch-size', type=int, default=1, help='배치 처리 크기 (기본값:1, 단일 처리)')
     parser.add_argument('--limit', type=int, default=None, help='처리할 도서 수 제한 (기본값: None)')
@@ -156,5 +185,7 @@ def main():
         logger.error(f"메인 실행 중 오류 발생: {str(e)}")
         traceback.print_exc()
 
+
 if __name__ == "__main__":
     main()
+

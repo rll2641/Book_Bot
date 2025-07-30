@@ -1,468 +1,172 @@
-from fastapi import FastAPI, Request, Form, HTTPException
-from fastapi.responses import HTMLResponse
-from fastapi.staticfiles import StaticFiles
-import uvicorn
-import os
-import sys
-
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from src.db.chroma_manager import ChromaDBManager
-from src.agent.json_langgraph_system import JsonBookSearchGraph
-from src.model.response_model import ApiResponse
 from dotenv import load_dotenv
+from pathlib import Path
+import ray
+from langchain_openai import ChatOpenAI
+import traceback
+from typing import Dict
 
-load_dotenv()
+from src.db.rdb.db_pool import DBPool
+from src.graph.bookstore_graph import BookstoreGraph
+from src.graph.state.graph_state import GraphState
+from src.tools.tools import *
+from src.db.vector_db.chroma_manager import ChromaDBManager
+from src.util.custom_parser import CustomParser
 
-app = FastAPI(title="📚 도서 검색 챗봇", version="1.0.0")
-
-search_graph = None
-
-@app.on_event("startup")
-async def startup_event():
-    """앱 시작 시 초기화"""
-    global search_graph
-    try:
-        chroma_manager = ChromaDBManager()
-        search_graph = JsonBookSearchGraph(chroma_manager)
-        print("✅ 도서 검색 시스템이 성공적으로 초기화되었습니다.")
-    except Exception as e:
-        print(f"❌ 시스템 초기화 실패: {e}")
-        raise
-
-# HTML 페이지 반환
-@app.get("/", response_class=HTMLResponse)
-async def chatbot_page():
-    """챗봇 메인 페이지"""
-    # 위에서 만든 HTML 내용을 직접 반환
-    html_content = """
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>📚 도서 검색 챗봇</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .chat-container {
-            width: 90%;
-            max-width: 800px;
-            height: 90vh;
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        .chat-header {
-            background: linear-gradient(45deg, #667eea, #764ba2);
-            color: white;
-            padding: 20px;
-            text-align: center;
-            font-size: 1.5rem;
-            font-weight: bold;
-        }
-
-        .chat-messages {
-            flex: 1;
-            padding: 20px;
-            overflow-y: auto;
-            background: #f8f9fa;
-        }
-
-        .message {
-            margin-bottom: 15px;
-            display: flex;
-            align-items: flex-start;
-        }
-
-        .message.user {
-            justify-content: flex-end;
-        }
-
-        .message.bot {
-            justify-content: flex-start;
-        }
-
-        .message-bubble {
-            max-width: 70%;
-            padding: 12px 16px;
-            border-radius: 18px;
-            word-wrap: break-word;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            white-space: pre-wrap;
-        }
-
-        .message.user .message-bubble {
-            background: #007bff;
-            color: white;
-            border-bottom-right-radius: 4px;
-        }
-
-        .message.bot .message-bubble {
-            background: white;
-            color: #333;
-            border-bottom-left-radius: 4px;
-            border-left: 4px solid #667eea;
-        }
-
-        .message-info {
-            font-size: 0.8rem;
-            margin-top: 5px;
-            opacity: 0.7;
-        }
-
-        .user .message-info {
-            text-align: right;
-            color: #666;
-        }
-
-        .bot .message-info {
-            color: #999;
-        }
-
-        .loading {
-            display: none;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 16px;
-            background: white;
-            border-radius: 18px;
-            border-left: 4px solid #667eea;
-            max-width: 200px;
-        }
-
-        .loading.show {
-            display: flex;
-        }
-
-        .typing-indicator {
-            display: flex;
-            gap: 4px;
-        }
-
-        .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #667eea;
-            animation: typing 1.4s infinite ease-in-out;
-        }
-
-        .dot:nth-child(2) {
-            animation-delay: 0.2s;
-        }
-
-        .dot:nth-child(3) {
-            animation-delay: 0.4s;
-        }
-
-        @keyframes typing {
-            0%, 60%, 100% {
-                transform: translateY(0);
-            }
-            30% {
-                transform: translateY(-10px);
-            }
-        }
-
-        .chat-input {
-            padding: 20px;
-            background: white;
-            border-top: 1px solid #eee;
-        }
-
-        .input-group {
-            display: flex;
-            gap: 10px;
-        }
-
-        .chat-input input {
-            flex: 1;
-            padding: 12px 16px;
-            border: 2px solid #e9ecef;
-            border-radius: 25px;
-            font-size: 1rem;
-            outline: none;
-            transition: border-color 0.3s;
-        }
-
-        .chat-input input:focus {
-            border-color: #667eea;
-        }
-
-        .chat-input button {
-            padding: 12px 20px;
-            background: linear-gradient(45deg, #667eea, #764ba2);
-            color: white;
-            border: none;
-            border-radius: 25px;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-            min-width: 80px;
-        }
-
-        .chat-input button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
-        }
-
-        .chat-input button:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .metadata {
-            font-size: 0.85rem;
-            color: #666;
-            margin-top: 8px;
-            padding: 8px;
-            background: #f8f9fa;
-            border-radius: 8px;
-            border-left: 3px solid #28a745;
-        }
-
-        .welcome-message {
-            text-align: center;
-            color: #666;
-            padding: 40px 20px;
-            font-style: italic;
-        }
-
-        @media (max-width: 768px) {
-            .chat-container {
-                width: 95%;
-                height: 95vh;
-                border-radius: 10px;
-            }
-            
-            .message-bubble {
-                max-width: 85%;
-            }
-        }
-    </style>
-</head>
-<body>
-    <div class="chat-container">
-        <div class="chat-header">
-            📚 도서 검색 챗봇
-        </div>
-
-        <div class="chat-messages" id="chatMessages">
-            <div class="welcome-message">
-                안녕하세요! 도서를 검색해드리는 챗봇입니다.<br>
-                찾고 싶은 책의 제목이나 저자명을 입력해주세요.
-            </div>
-        </div>
-
-        <div class="chat-input">
-            <div class="input-group">
-                <input 
-                    type="text" 
-                    id="messageInput" 
-                    placeholder="검색할 도서명이나 저자를 입력하세요..."
-                    autocomplete="off"
-                >
-                <button id="sendButton" onclick="sendMessage()">
-                    전송
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        const chatMessages = document.getElementById('chatMessages');
-        const messageInput = document.getElementById('messageInput');
-        const sendButton = document.getElementById('sendButton');
-
-        messageInput.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                sendMessage();
-            }
-        });
-
-        async function sendMessage() {
-            const message = messageInput.value.trim();
-            if (!message) return;
-
-            addMessage(message, 'user');
-            messageInput.value = '';
-            
-            sendButton.disabled = true;
-            sendButton.textContent = '검색중...';
-
-            showLoading();
-
-            try {
-                const formData = new FormData();
-                formData.append('query', message);
-
-                const response = await fetch('/api/search', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                const result = await response.json();
-                hideLoading();
-
-                if (result.status === 'success') {
-                    addBotMessage(result.content);
-                } else {
-                    addMessage(`죄송합니다. 검색 중 오류가 발생했습니다: ${result.message}`, 'bot');
-                }
-
-            } catch (error) {
-                hideLoading();
-                addMessage('네트워크 오류가 발생했습니다. 다시 시도해주세요.', 'bot');
-            } finally {
-                sendButton.disabled = false;
-                sendButton.textContent = '전송';
-                messageInput.focus();
-            }
-        }
-
-        function addMessage(text, sender) {
-            const messageDiv = document.createElement('div');
-            messageDiv.className = `message ${sender}`;
-
-            const bubbleDiv = document.createElement('div');
-            bubbleDiv.className = 'message-bubble';
-            bubbleDiv.textContent = text;
-
-            const timeDiv = document.createElement('div');
-            timeDiv.className = 'message-info';
-            timeDiv.textContent = new Date().toLocaleTimeString();
-
-            messageDiv.appendChild(bubbleDiv);
-            messageDiv.appendChild(timeDiv);
-            chatMessages.appendChild(messageDiv);
-
-            chatMessages.scrollTop = chatMessages.scrollHeight;
-        }
-
-        function addBotMessage(data) {
-            const messageDiv = document.createElement('div');
-            messageDiv.className = 'message bot';
-
-            const bubbleDiv = document.createElement('div');
-            bubbleDiv.className = 'message-bubble';
-            
-            const responseText = document.createElement('div');
-            responseText.textContent = data.final_response;
-            bubbleDiv.appendChild(responseText);
-
-            if (data.metadata) {
-                const metadataDiv = document.createElement('div');
-                metadataDiv.className = 'metadata';
-                
-                const metaInfo = [];
-                metaInfo.push(`🛤️ 경로: ${data.metadata.workflow_path}`);
-                metaInfo.push(`⏱️ 실행시간: ${data.metadata.execution_time_ms}ms`);
-                metaInfo.push(`🔧 소스: ${data.metadata.sources_used.join(', ')}`);
-                metaInfo.push(`📊 노드: ${data.metadata.total_nodes_executed}개 실행`);
-                
-                metadataDiv.innerHTML = metaInfo.join('<br>');
-                bubbleDiv.appendChild(metadataDiv);
-            }
-
-            const timeDiv = document.createElement('div');
-            timeDiv.className = 'message-info';
-            timeDiv.textContent = new Date().toLocaleTimeString();
-
-            messageDiv.appendChild(bubbleDiv);
-            messageDiv.appendChild(timeDiv);
-            chatMessages.appendChild(messageDiv);
-
-            chatMessages.scrollTop = chatMessages.scrollHeight;
-        }
-
-        function showLoading() {
-            const loadingDiv = document.createElement('div');
-            loadingDiv.className = 'message bot';
-            loadingDiv.id = 'loadingMessage';
-
-            const loadingBubble = document.createElement('div');
-            loadingBubble.className = 'loading show';
-            loadingBubble.innerHTML = `
-                <span>검색 중입니다</span>
-                <div class="typing-indicator">
-                    <div class="dot"></div>
-                    <div class="dot"></div>
-                    <div class="dot"></div>
-                </div>
-            `;
-
-            loadingDiv.appendChild(loadingBubble);
-            chatMessages.appendChild(loadingDiv);
-            chatMessages.scrollTop = chatMessages.scrollHeight;
-        }
-
-        function hideLoading() {
-            const loadingMessage = document.getElementById('loadingMessage');
-            if (loadingMessage) {
-                loadingMessage.remove();
-            }
-        }
-
-        window.addEventListener('load', function() {
-            messageInput.focus();
-        });
-    </script>
-</body>
-</html>
+def init_worker() -> None:
     """
-    return HTMLResponse(content=html_content)
+    워커 환경설정 함수
+    """
 
-# API 엔드포인트
-@app.post("/api/search")
-async def api_search(request: Request):
-    """검색 API 엔드포인트"""
-    try:
-        form_data = await request.form()
-        query = form_data.get("query", "").strip()
-        
-        if not query:
-            raise HTTPException(status_code=400, detail="검색어를 입력해주세요.")
-        
-        if not search_graph:
-            raise HTTPException(status_code=500, detail="검색 시스템이 초기화되지 않았습니다.")
-        
-        # 검색 실행
-        result = search_graph.search(query)
-        return result
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        return ApiResponse.error(
-            message=f"검색 중 오류가 발생했습니다: {str(e)}",
-            error_code="SEARCH_ERROR"
+    # 환경변수 로딩 (각 워커에서 독립적으로)
+    dotenv_path = Path("src/config/.env")
+    load_dotenv(dotenv_path=dotenv_path)
+    # 데이터베이스 연결 초기화 (각 워커에서 독립적으로)
+    DBPool()
+
+@ray.remote
+class BookstoreWorker:
+    """
+    Ray Actor를 사용한 Worker 클래스
+
+    Attributes:
+        llm(BaseLanguageModel): LLM 모델 객체
+        chroma_manager: Chroma 연결 및 관리 객체
+        tool_map: 사용할 Tool 정의 해놓은 Dictionary
+        graph: LangGraph 객체
+        app: LangGraph 실행 객체
+    """
+
+    def __init__(self):
+        """
+        Worker 초기화 함수
+        """
+
+        init_worker()
+        # LLM 및 Chroma manager 초기화 (워커 내부에서)
+        self.llm = ChatOpenAI(model="gpt-4o", temperature=0, verbose=True)
+        self.chroma_manager = ChromaDBManager(ssl=False)
+        # Tool 생성 (워커 내부에서)
+        self.tool_map = self._create_tools()
+        # Graph 생성 (워커 내부에서)
+        self.graph = BookstoreGraph(
+            tools=self.tool_map,
+            llm=self.llm,
+            chroma_manager=self.chroma_manager
         )
+        self.app = self.graph.compile()
 
-if __name__ == "__main__":
-    uvicorn.run(
-        "main:app", 
-        host="127.0.0.1", 
-        port=8000, 
-        reload=True,
-        log_level="info"
-    )
+    def _create_tools(self) -> Dict:
+        """
+        Tool 생성 메서드
+
+        Returns:
+            dict: 사용할 Tool 정의 해놓은 Dictionary
+        """
+
+        keyword_mapping_tool = make_sql_query_tool(llm=self.llm)
+        sql_generate_tool = make_generate_sql_tool(llm=self.llm)
+
+        return {
+            "KeywordMappingTool": keyword_mapping_tool,
+            "SqlGenerateTool": sql_generate_tool,
+            "RunSqlTool": run_sql_tool
+        }
+    
+    async def process_question(self, question: str) -> Dict:
+        """
+        질문 처리 메서드
+
+        Args:
+            question(str): 사용자 질문
+        
+        Returns:
+            dict: LangGraph 실행 결과 Dictionary
+                - success(bool): 성공 여부
+                - question(str): 분리된 사용자 질문
+                - result(str): 최종 실행 결과
+                - error(str): 에러 발생한 경우 Stack Trace
+        """
+
+        try:
+            # initial_state = create_initial_state(original_input=question)
+            initial_state = GraphState(original_input=question, question_idx=0, results_log=[], has_books=False)
+            final_state = await self.app.ainvoke(initial_state)
+            return {"success": True, "question": question, "result": final_state}
+        except Exception:
+            return {"success": False, "question": question, "error": str(traceback.format_exc())}
+        
+def main(user_input: str) -> str | None:
+    """
+    메인함수 - Ray Actor를 사용한 병렬처리
+
+    Args:
+        user_input(str): 사용자 질문
+
+    Returns:
+        str: 재질문 할 경우, 생성된 재질문 응답
+    """
+
+    # Ray 초기화
+    if not ray.is_initialized():
+        ray.init()
+
+    try:
+        # 환경 설정 로딩 & 초기화
+        dotenv_path = Path("src/config/.env")
+        load_dotenv(dotenv_path=dotenv_path)
+        DBPool()
+        llm = ChatOpenAI(model="gpt-4o", temperature=0, verbose=True)
+
+        # 재질문 여부 결정
+        decide_requestion_tool = make_decide_requestion_tool(llm=llm)
+        is_requestion = decide_requestion_tool.invoke(user_input)
+        is_requestion_dict = CustomParser.parse_json_code_block(is_requestion.text())
+
+        if is_requestion_dict["clarification_status"] == 'CLARIFICATION_NEEDED':
+            # 재질문
+            generate_requestion = make_generate_requestion_tool(llm=llm)
+            requestion = generate_requestion.invoke(user_input)
+            requestion.pretty_print()
+
+            return CustomParser.extract_followup_response(requestion.text())
+
+        # 질문 분리
+        split_question_tool = make_split_question_tool(llm=llm)
+        split_questions = split_question_tool.invoke(user_input)
+        
+        split_questions_list = CustomParser.extract_split_question(text=split_questions.text())
+
+        # 워커 Actor들 생성
+        num_workers = min(len(split_questions_list), 4)  # 최대 4개 워커
+        workers = [BookstoreWorker.remote() for _ in range(num_workers)]
+
+        # 질문들을 워커들에 분배
+        futures = []
+        for i, question in enumerate(split_questions_list):
+            worker = workers[i % num_workers]
+            print(i, "============", question)
+            future = worker.process_question.remote(question)
+            futures.append(future)
+
+        # 결과 수집
+        results = ray.get(futures)
+
+        # 성공한 결과만 출력
+        successful_results = {r["question"]: r["result"] for r in results if r["success"]}
+        failed_results = {r["question"]: r["error"] for r in results if not r["success"]}
+
+        print("성공한 결과:")
+        print(successful_results)
+
+        if failed_results:
+            print("\n실패한 결과:")
+            print(failed_results)
+    finally:
+        ray.shutdown()
+
+# user_input = "셜록홈즈 시리즈 몇 권 있는지도 알려줘. 그리고 백엔드 관련 책도 알려줘. 그리고 우울할 때 보면 좋은 책 알려줘."
+user_input = "파이썬 입문자용 기초 프로그래밍 이해 책 검색하고 그 책 요약해줘"
+
+print("==================== START ====================")
+main(user_input)
+
