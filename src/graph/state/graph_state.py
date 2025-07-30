@@ -30,7 +30,7 @@ class GraphState(TypedDict, total=False):
     task_types: str
     table_columns: List[str]
     sql_queries: str
-    query_results: str
+    query_results: List[str]
     results_log: List[str]
     retry: bool
     loop_decision: str

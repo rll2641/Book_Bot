@@ -65,11 +65,13 @@ class BookstoreWorker:
 
         keyword_mapping_tool = make_sql_query_tool(llm=self.llm)
         sql_generate_tool = make_generate_sql_tool(llm=self.llm)
+        final_response_tool = make_final_response_tool(llm=self.llm)
 
         return {
             "KeywordMappingTool": keyword_mapping_tool,
             "SqlGenerateTool": sql_generate_tool,
-            "RunSqlTool": run_sql_tool
+            "RunSqlTool": run_sql_tool,
+            "FinalResponseTool": final_response_tool
         }
     
     async def process_question(self, question: str) -> Dict:
@@ -90,7 +92,7 @@ class BookstoreWorker:
         try:
             # initial_state = create_initial_state(original_input=question)
             initial_state = GraphState(original_input=question, question_idx=0, results_log=[], has_books=False)
-            final_state = await self.app.ainvoke(initial_state)
+            final_state = await self.app.ainvoke(initial_state, debug=True)
             return {"success": True, "question": question, "result": final_state}
         except Exception:
             return {"success": False, "question": question, "error": str(traceback.format_exc())}
