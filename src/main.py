@@ -18,7 +18,7 @@ def init_worker() -> None:
     """
 
     # 환경변수 로딩 (각 워커에서 독립적으로)
-    dotenv_path = Path("src/config/.env")
+    dotenv_path = Path("config/.env")
     load_dotenv(dotenv_path=dotenv_path)
     # 데이터베이스 연결 초기화 (각 워커에서 독립적으로)
     DBPool()
@@ -112,7 +112,7 @@ def main(user_input: str) -> str | None:
 
     try:
         # 환경 설정 로딩 & 초기화
-        dotenv_path = Path("src/config/.env")
+        dotenv_path = Path("config/.env")
         load_dotenv(dotenv_path=dotenv_path)
         DBPool()
         llm = ChatOpenAI(model="gpt-4o", temperature=0, verbose=True)
@@ -165,7 +165,7 @@ def main(user_input: str) -> str | None:
         ray.shutdown()
 
 # user_input = "셜록홈즈 시리즈 몇 권 있는지도 알려줘. 그리고 백엔드 관련 책도 알려줘. 그리고 우울할 때 보면 좋은 책 알려줘."
-user_input = "파이썬 입문자용 기초 프로그래밍 이해 책 검색하고 그 책 요약해줘"
+user_input = "미국 주식과 국내 주식 투자 전략 책 있어?"
 
 print("==================== START ====================")
 main(user_input)

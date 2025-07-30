@@ -101,7 +101,7 @@ def make_split_question_tool(llm) -> BaseTool:
         prompt = create_prompt(template_name="question_split")
 
         chain = prompt | llm
-        print(prompt.format(question=input))
+        
         return chain.invoke({"question": input})
     
     return Tool(

@@ -100,14 +100,13 @@ class BookSearchPrompts:
 
         chat_template = ChatPromptTemplate.from_messages([
             ("system", system_message),
-            ("placeholder", "{chat_history}"),
             ("human", human_message)
         ])
 
         return PromptTemplateInfo(
             name="tool_selector",
             template=chat_template,
-            input_variables=["input", "agent_scratchpad", "chat_history"],
+            input_variables=["input", "agent_scratchpad"],
             description="사용자 질문에 따라 적절한 도구를 선택하고 실행 계획을 세우는 프롬프트"
         )
         
