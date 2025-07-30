@@ -1,31 +1,46 @@
-import os
-import time
 import chromadb
 from chromadb.api.models.Collection import Collection
-from src.config.logger_config import Logger
+from chromadb.api import ClientAPI
+from chromadb.api.types import GetResult
 from typing import List, Dict, Any
 
-'''
-    클래스 정의 : 크로마 연결 및 컬렉션 생성, 삭제 관리
-    메서드 정의 : 
-        _initialize_collections : 초기 실행 시 기본 컬렉션들을 생성하는 메서드
-        _create_client : 크로마 연결 객체 생성
-        _create_collection : 컬렉션 생성
-        _get_collection : 존재하는 컬렉션 가져오기
-        _delete_collection : 콜렉션 삭제
-        _add_collection : 컬렉션에 데이터 추가
-        get_or_create_collection : 컬렉션 가져오기 또는 생성
-        list_collections : 현재 존재하는 컬렉션 가져오기
-        vieww_collection_data : 특정 컬렉션의 데이터 조회
-        delete_collection_all_data : 특정 컬렉션의 모든 데이터 삭제
-        
-        추후 추가 예정
-        중복 데이터 확인
-        특정 isbn 삭제
-'''
+from src.config.logger_config import Logger
+
+
 class ChromaDBManager:
+    """
+    크로마 연결 및 컬렉션 생성, 삭제 관리
+
+    Attributes:
+        host(str): Chroma DB 호스트 주소
+        port(int): Chroma DB 포트 번호
+        ssl(bool): SSL 여부
+        logger: 로깅 객체
+        client: Chroma DB 연결 객체
+        DEFAULT_COLLECTIONS(List[str]): 현재 정의된 컬렌션들
+
+    Functions: 
+        - _initialize_collections : 초기 실행 시 기본 컬렉션들을 생성하는 함수
+        - _create_client : 크로마 연결 객체 생성
+        - _create_collection : 컬렉션 생성
+        - _get_collection : 존재하는 컬렉션 가져오기
+        - _delete_collection : 콜렉션 삭제
+        - _add_collection : 컬렉션에 데이터 추가
+        - get_or_create_collection : 컬렉션 가져오기 또는 생성
+        - list_collections : 현재 존재하는 컬렉션 가져오기
+        - vieww_collection_data : 특정 컬렉션의 데이터 조회
+        - delete_collection_all_data : 특정 컬렉션의 모든 데이터 삭제
+    
+    TODO:
+        - 중복 데이터 확인
+        - 특정 isbn 삭제
+    """
     
     def __init__(self, ssl: bool = False, create_collections: bool = True):
+        """
+        Chroma DB Manager 클래스 초기화 함수
+        """
+
         self.host = "3.34.134.19"
         self.port = 8000
         self.ssl = ssl
@@ -44,7 +59,11 @@ class ChromaDBManager:
             self._initialize_collections()
             
 
-    def _initialize_collections(self):
+    def _initialize_collections(self) -> None:
+        """
+        초기 실행 시 기본 컬렉션들을 생성하는 함수
+        """
+
         self.logger.info("기본 컬렉션 초기화 시작")
         
         for collection_name in self.DEFAULT_COLLECTIONS:
@@ -60,7 +79,10 @@ class ChromaDBManager:
         
         self.logger.info("기본 컬렉션 초기화 완료")
     
-    def _create_client(self):
+    def _create_client(self) -> ClientAPI:
+        """
+        크로마 연결 객체 생성 함수
+        """
         
         try:
             if self.host != 'localhost':
@@ -83,6 +105,16 @@ class ChromaDBManager:
             raise
             
     def _create_collection(self, collection_name: str, embedding_function=None) -> Collection:
+        """
+        컬렉션 생성 함수
+
+        Args:
+            collection_name(str): 컬렉션 이름
+            embedding_function(Optional[EmbeddingFunction[Embeddable]]): 임베딩 함수
+
+        Returns:
+            Collection: Chroma DB Collection
+        """
         
         try:
             self.logger.info(f"새 컬렉션 생성 중: {collection_name}")
@@ -102,7 +134,16 @@ class ChromaDBManager:
             self.logger.warning(f"컬렉션 생성 중 에러 발생: {e}")
             raise
     
-    def _get_collection(self, collection_name: str) -> Collection:
+    def _get_collection(self, collection_name: str) -> Collection | None:
+        """
+        존재하는 컬렉션 가져오는 함수
+
+        Args:
+            collection_name(str): 컬렉션 이름
+        
+        Retruns:
+            Collection: Chroma DB Collection
+        """
         
         try:
             self.logger.debug(f"컬렉션 가져오는 중: {collection_name}")
@@ -115,6 +156,16 @@ class ChromaDBManager:
             return None
     
     def get_or_create_collection(self, collection_name: str, embedding_function=None) -> Collection:
+        """
+        컬렉션 가져오거나 없는 경우 생성하는 함수
+
+        Args:
+            collection_name(str): 컬렉션 이름
+            embedding_function(Optional[EmbeddingFunction[Embeddable]]): 임베딩 함수
+
+        Returns:
+            Collection: Chroma DB Collection
+        """
 
         try:
             collection = self._get_collection(collection_name)
@@ -130,6 +181,12 @@ class ChromaDBManager:
             raise
             
     def _delete_collection(self, collection_name: str):
+        """
+        컬렉션 삭제 함수
+
+        Args:
+            collection_name(str): 컬렉션 이름
+        """
         
         try:
             self.logger.info(f"컬렉션 삭제 중: {collection_name}")
@@ -141,6 +198,19 @@ class ChromaDBManager:
     def _add_to_collection(self, collection_name: str, ids: List[str], 
                       embeddings: List[List[float]], documents: List[str], 
                       metadatas: List[Dict[str, Any]]) -> bool:
+        """
+        컬렉션에 데이터 추가하는 함수
+        
+        Args:
+            collection_name(str): 컬렉션 이름
+            ids(List[str]): 데이터 아이디 리스트
+            embeddings(List[[List[float]]]): 데이터 임베딩 리스트
+            documents(List[str]): document 리스트
+            metadats(List[Dict[str, Any]]): metadata 리스트
+
+        Returns:
+            bool: 데이터 추가 성공 여부
+        """
         
         try:
             collection = self.get_or_create_collection(collection_name)
@@ -160,6 +230,12 @@ class ChromaDBManager:
             return False
     
     def list_collections(self) -> List[str]:
+        """
+        현재 컬렉션 목록 반환하는 함수
+
+        Returns:
+            List[str]: 현재 컬렉션 이름 리스트
+        """
        
         try:
             collections = self.client.list_collections()
@@ -170,7 +246,17 @@ class ChromaDBManager:
             self.logger.error(f"컬렉션 목록 조회 실패: {e}")
             return []
         
-    def view_collection_data(self, collection_name: str, limit: int = 1):
+    def view_collection_data(self, collection_name: str, limit: int = 1) -> GetResult | None:
+        """
+        해당 컬렉션의 데이터 조회하는 함수
+
+        Args:
+            collection_name(str): 컬렉션 이름
+            limit(int): 최소 데이터 개수
+
+        Returns:
+            GetResult: 조회한 컬렉션 데이터 객체
+        """
     
         self.logger.info(f"\n컬렉션 '{collection_name}' 데이터:")
         self.logger.info("=" * 60)
@@ -217,7 +303,13 @@ class ChromaDBManager:
             traceback.print_exc()
             return None
     
-    def delete_collection_all_data(self, collection_name: str):
+    def delete_collection_all_data(self, collection_name: str) -> None:
+        """
+        해당 컬렉션의 모든 데이터 삭제하는 함수
+
+        Args:
+            collection_name(str): 컬렉션 이름
+        """
         
         try:
             collection = self._get_collection(collection_name)

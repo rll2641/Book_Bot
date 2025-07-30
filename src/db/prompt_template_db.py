@@ -1,4 +1,4 @@
-from db.query_processor import execute_query
+from src.db.query_processor import execute_query
 
 def find_template_by_name(name: str):
     context = {
