@@ -1,15 +1,13 @@
 from typing import cast
-import json
 
-from graph.state.graph_state import GraphState
-from util.custom_parser import CustomParser
+from src.graph.state.graph_state import GraphState
+from src.util.custom_parser import CustomParser
 
 
 class RdbNode:
     
-    def __init__(self, tools, retriever):
+    def __init__(self, tools):
         self.tools = tools
-        self.retriever = retriever
         
     async def keyword_mapping_node(self, state: GraphState) -> GraphState:
         idx = state["question_idx"]
@@ -26,7 +24,7 @@ class RdbNode:
         new_state = {
             **state,
             "question_idx": idx + 1,
-            "orginal_input": table_columns["normalized_question"],
+            "original_input": table_columns["normalized_question"],
             "table_columns": table_columns["mapped_columns"],
             "results_log": state["results_log"] + [f"{idx}: 질의정제 완료"]
         }
@@ -60,16 +58,19 @@ class RdbNode:
                 "question_idx": idx + 1,
                 "results_log": state["results_log"] + [f"{idx}: NL2SQL 실패"]
             }
-        
+
         # print(f"\n[NL2SQL] {json.dumps(new_state, indent=2, ensure_ascii=False)}")
 
         return cast(GraphState, new_state)
         
     async def execute_query_node(self, state: GraphState) -> GraphState:
+        print("EXECUTE")
         idx = state["question_idx"]
         sql = state["sql_queries"]
+        if sql is None:
+            raise Exception("NONENONENONENONENONENONENONE")
         res = self.tools["RunSqlTool"](sql)
-        print(res)
+        print("EXEC", sql, res)
 
         new_state = {
             **state,

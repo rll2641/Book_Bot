@@ -97,5 +97,5 @@ class AladinAgent:
                 "query": user_query,
                 "error": str(e),
                 "response": "죄송합니다. 알라딘 API 검색 중 오류가 발생했습니다. 다시 시도해주세요."
+
             }
-            

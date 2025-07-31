@@ -9,6 +9,8 @@ from src.retriever.chroma_retriever import MetadataRetriever, HybridRetriever
 from src.model.retriever_models import *
 from src.util.prompt_template import BookSearchPrompts
 
+GPT_VERSION = "gpt-3.5-turbo"
+
 
 class FilterMakerTool(BaseTool):
     """
@@ -34,7 +36,7 @@ class FilterMakerTool(BaseTool):
         """
 
         try:
-            llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=0)
+            llm = ChatOpenAI(model=GPT_VERSION, temperature=0)
             parser = PydanticOutputParser(pydantic_object=QueryAnalysis)
 
             prompts = BookSearchPrompts()

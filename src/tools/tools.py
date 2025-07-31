@@ -4,7 +4,44 @@ from typing import List
 from langchain.base_language import BaseLanguageModel
 
 from src.util.prompt_from_db import create_prompt
-from db.rdb.db_pool import DBPool
+from src.db.rdb.db_pool import DBPool
+
+
+def make_final_response_tool(llm: BaseLanguageModel) -> BaseTool:
+    """
+    최종 응답을 생성하는 Tool을 생성하는 closure 함수
+    
+    Args:
+        llm(BaseLanguageModel): LLM 모델 객체
+
+    Returns:
+        BaseTool: 재질문 여부 결정 Tool
+    """
+
+    def final_response_tool(question, aladin_result, vector_result, rdb_result) -> object:
+        """
+        최종 응답을 생성하는 Tool
+
+        Args:
+            input(str): 사용자 질문
+
+        Returns:
+            object: Langchain 결과 객체(AIMessage)
+        """
+
+        prompt = create_prompt(template_name="final_response")
+        chain = prompt | llm
+
+        return chain.invoke({"question": question,
+                             "aladin_result": aladin_result,
+                             "vector_result": vector_result,
+                             "rdb_result": rdb_result})
+    
+    return StructuredTool.from_function(
+        name="FinalResponseTool",
+        func=final_response_tool,
+        description="최종 응답을 생성합니다."
+    )
 
 
 def make_decide_requestion_tool(llm: BaseLanguageModel) -> BaseTool:
@@ -101,6 +138,7 @@ def make_split_question_tool(llm) -> BaseTool:
         prompt = create_prompt(template_name="question_split")
 
         chain = prompt | llm
+
         return chain.invoke({"question": input})
     
     return Tool(

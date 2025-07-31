@@ -4,7 +4,7 @@ import time
 from src.config.logger_config import Logger
 from src.agent.retriever_agent import RetrieverAgent
 from src.agent.aladin_agent import AladinAgent
-from graph.state.graph_state import GraphState
+from src.graph.state.graph_state import GraphState
 
 
 class SearchNode:
