@@ -48,7 +48,7 @@ class AladinAgent:
             agent=self.agent,
             tools=self.tools,
             verbose=True,
-            max_iterations=3
+            max_iterations=1
         )
     
     def _initial_tools(self) -> List[BaseTool]:

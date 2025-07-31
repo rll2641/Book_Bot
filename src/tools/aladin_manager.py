@@ -36,7 +36,7 @@ class AladinAPIManager:
                     query_type: str = "Keyword",
                     search_target: str = "Book", 
                     sort: str = "Accuracy",
-                    max_results: int = 20) -> List[Dict[str, Any]]:
+                    max_results: int = 10) -> List[Dict[str, Any]]:
         """
         알라딘 API 로 도서 검색하는 함수
 
@@ -57,7 +57,7 @@ class AladinAPIManager:
             'QueryType': query_type,
             'SearchTarget': search_target,
             'Start': 1,
-            'MaxResults': min(max_results, 15),
+            'MaxResults': min(max_results, 10),
             'Sort': sort,
             'Cover': 'Big',
             'Output': 'xml',

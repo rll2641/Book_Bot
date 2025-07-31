@@ -2,6 +2,7 @@ from dotenv import load_dotenv
 from pathlib import Path
 import ray
 from langchain_openai import ChatOpenAI
+from langchain_teddynote import logging
 import traceback
 from typing import Dict
 
@@ -43,7 +44,7 @@ class BookstoreWorker:
 
         init_worker()
         # LLM 및 Chroma manager 초기화 (워커 내부에서)
-        self.llm = ChatOpenAI(model="gpt-4o", temperature=0, verbose=True)
+        self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, verbose=True)
         self.chroma_manager = ChromaDBManager(ssl=False)
         # Tool 생성 (워커 내부에서)
         self.tool_map = self._create_tools()
@@ -105,6 +106,7 @@ def main(user_input: str) -> str | None:
     Returns:
         str: 재질문 할 경우, 생성된 재질문 응답
     """
+    logging.langsmith("chatbot")
 
     # Ray 초기화
     if not ray.is_initialized():
@@ -165,7 +167,7 @@ def main(user_input: str) -> str | None:
         ray.shutdown()
 
 # user_input = "셜록홈즈 시리즈 몇 권 있는지도 알려줘. 그리고 백엔드 관련 책도 알려줘. 그리고 우울할 때 보면 좋은 책 알려줘."
-user_input = "미국 주식과 국내 주식 투자 전략 책 있어?"
+user_input = "해리포터 불의 잔 책 있어?"
 
 print("==================== START ====================")
 main(user_input)

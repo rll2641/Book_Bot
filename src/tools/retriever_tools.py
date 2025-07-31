@@ -34,7 +34,7 @@ class FilterMakerTool(BaseTool):
         """
 
         try:
-            llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+            llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=0)
             parser = PydanticOutputParser(pydantic_object=QueryAnalysis)
 
             prompts = BookSearchPrompts()
