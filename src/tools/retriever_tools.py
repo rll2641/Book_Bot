@@ -9,7 +9,7 @@ from src.retriever.chroma_retriever import MetadataRetriever, HybridRetriever
 from src.model.retriever_models import *
 from src.util.prompt_template import BookSearchPrompts
 
-GPT_VERSION = "gpt-4o"
+GPT_VERSION = "gpt-3.5-turbo"
 
 
 class FilterMakerTool(BaseTool):
