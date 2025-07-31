@@ -1,13 +1,18 @@
 class ChatBot {
     constructor() {
-          this.sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        this.sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
 
-    this.messagesContainer = document.getElementById('chatMessages');
-    this.messageInput = document.getElementById('messageInput');
-    this.sendButton = document.getElementById('sendButton');
-    this.typingIndicator = document.getElementById('typingIndicator');
+        this.messagesContainer = document.getElementById('chatMessages');
+        this.messageInput = document.getElementById('messageInput');
+        this.sendButton = document.getElementById('sendButton');
+        this.typingIndicator = document.getElementById('typingIndicator');
+        this.exampleQuestions = document.getElementById('exampleQuestions');
+        this.questionTab = document.getElementById('questionTab');
+        this.hasStartedChat = false;
+        this.questionsVisible = true;
 
-    this.initializeEventListeners();
+        this.initializeEventListeners();
+        this.loadPreviousConversations();
     }
 
     initializeEventListeners() {
@@ -26,12 +31,39 @@ class ChatBot {
         this.messageInput.addEventListener('focus', () => {
             setTimeout(() => this.scrollToBottom(), 100);
         });
+
+        // 예시 질문 버튼 클릭 이벤트
+        const questionButtons = document.querySelectorAll('.question-btn');
+        questionButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const question = button.getAttribute('data-question');
+                this.handleExampleQuestion(question);
+            });
+        });
+
+        // 질문 탭 클릭 이벤트
+        this.questionTab.addEventListener('click', () => {
+            this.toggleQuestions();
+        });
+    }
+
+    handleExampleQuestion(question) {
+        // 입력창에 질문 넣고 자동으로 전송
+        this.messageInput.value = question;
+        this.handleSendMessage();
     }
 
     handleSendMessage() {
         const message = this.messageInput.value.trim();
         if (!message) return;
 
+        // 첫 메시지일 때 예시 질문 숨기기
+        if (!this.hasStartedChat) {
+            this.hideExampleQuestions();
+            this.hasStartedChat = true;
+        }
+
+        // 사용자 메시지 추가
         this.addMessage(message, 'user');
         this.messageInput.value = '';
 
@@ -41,6 +73,36 @@ class ChatBot {
         this.addBotResponse(message).finally(() => {
             this.hideTypingIndicator();
         });
+    }
+
+    hideExampleQuestions() {
+        this.exampleQuestions.classList.add('hidden');
+        this.questionsVisible = false;
+        setTimeout(() => {
+            this.exampleQuestions.style.display = 'none';
+            // 탭 보이기
+            this.questionTab.style.display = 'block';
+        }, 300);
+    }
+
+    toggleQuestions() {
+        if (this.questionsVisible) {
+            // 질문 숨기기
+            this.exampleQuestions.classList.add('hidden');
+            this.questionsVisible = false;
+            this.questionTab.classList.remove('active');
+            setTimeout(() => {
+                this.exampleQuestions.style.display = 'none';
+            }, 300);
+        } else {
+            // 질문 보이기
+            this.exampleQuestions.style.display = 'block';
+            this.questionsVisible = true;
+            this.questionTab.classList.add('active');
+            setTimeout(() => {
+                this.exampleQuestions.classList.remove('hidden');
+            }, 10);
+        }
     }
 
     addMessage(text, sender) {
@@ -67,27 +129,68 @@ class ChatBot {
         this.scrollToBottom();
     }
 
-        async addBotResponse(userMessage) {
-    try {
-        // 서버에 실제 요청 보내기
-        const response = await fetch('/chat', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                session_id: this.sessionId,
-                message: userMessage
-            })
-        });
+    async addBotResponse(userMessage) {
+        try {
+            console.log('서버로 요청 보냄:', userMessage); // 디버그용
 
-        const data = await response.json();
-        this.addMessage(data.response, 'bot');
-    } catch (error) {
-        console.error('Error:', error);
-        this.addMessage('죄송해요, 오류가 발생했습니다. 😅', 'bot');
+            // 현재 세션의 대화 히스토리 가져오기
+            const conversations = this.getCurrentConversations();
+
+            // 서버에 실제 요청 보내기
+            const response = await fetch('/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    session_id: this.sessionId,
+                    message: userMessage,
+                    conversation_history: conversations  // Key-Value 히스토리 전달
+                })
+            });
+
+            console.log('서버 응답 상태:', response.status); // 디버그용
+
+            if (!response.ok) {
+                throw new Error(`서버 응답 오류: ${response.status}`);
+            }
+
+            const data = await response.json();
+            console.log('서버 응답 데이터:', data); // 디버그용
+
+            // 새 대화를 로컬스토리지에 저장
+            const newConversation = {
+                request: userMessage,
+                response: data.response,
+                timestamp: data.timestamp
+            };
+
+            conversations.push(newConversation);
+            this.saveSession(this.sessionId, conversations);
+            console.log('localStorage에 저장됨:', conversations.length, '개 대화'); // 디버그용
+
+            this.addMessage(data.response, 'bot');
+
+        } catch (error) {
+            console.error('서버 연결 실패:', error);
+
+            // 서버 실패 시에도 로컬 응답으로 저장
+            const conversations = this.getCurrentConversations();
+            const localResponse = this.getBotResponse(userMessage);
+
+            const newConversation = {
+                request: userMessage,
+                response: localResponse,
+                timestamp: new Date().toISOString()
+            };
+
+            conversations.push(newConversation);
+            this.saveSession(this.sessionId, conversations);
+            console.log('로컬 응답으로 저장됨:', conversations.length, '개 대화'); // 디버그용
+
+            this.addMessage(localResponse, 'bot');
+        }
     }
-}
 
     getBotResponse(userMessage) {
         const message = userMessage.toLowerCase();
@@ -103,6 +206,10 @@ class ChatBot {
 
         if (message.includes('소설') || message.includes('로맨스') || message.includes('판타지')) {
             return '소설 추천해드릴게요! ✨ 요즘 인기 있는 로맨스 판타지는 어떠세요? 아니면 다른 장르를 원하시나요?';
+        }
+
+        if (message.includes('자기개발') || message.includes('인간관계') || message.includes('성장')) {
+            return '자기개발 도서 추천해드릴게요! 🌟 인간관계, 리더십, 성공법칙 등 다양한 분야가 있어요. 어떤 부분에 관심이 있으신가요?';
         }
 
         if (message.includes('추천') || message.includes('뭐가 좋을까') || message.includes('모르겠어')) {
@@ -151,9 +258,88 @@ class ChatBot {
             this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
         }, 50);
     }
+
+    // 로컬스토리지 관리 함수들
+    getCurrentConversations() {
+        const SESSION_STORAGE_KEY = 'keyvalue_chat_sessions';
+        const sessions = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || '{}');
+        return sessions[this.sessionId] || [];
+    }
+
+    saveSession(sessionId, conversations) {
+        const SESSION_STORAGE_KEY = 'keyvalue_chat_sessions';
+        const sessions = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || '{}');
+        sessions[sessionId] = conversations;
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessions));
+    }
+
+    // 페이지 로드 시 기존 대화 복원
+    loadPreviousConversations() {
+        const conversations = this.getCurrentConversations();
+        conversations.forEach(conv => {
+            this.addMessage(conv.request, 'user');
+            this.addMessage(conv.response, 'bot');
+        });
+
+        if (conversations.length > 0) {
+            this.hasStartedChat = true;
+            this.hideExampleQuestions();
+        }
+    }
+
+    // 저장 상태 확인 함수 (디버깅용)
+    checkStorageStatus() {
+        const sessions = JSON.parse(localStorage.getItem('keyvalue_chat_sessions') || '{}');
+        console.log('현재 저장된 세션들:', sessions);
+        console.log('현재 세션 대화 수:', sessions[this.sessionId]?.length || 0);
+    }
+
+    // 새 세션 시작
+    startNewSession() {
+        this.sessionId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        this.messagesContainer.innerHTML = '';
+        this.hasStartedChat = false;
+        this.questionsVisible = true;
+        this.exampleQuestions.style.display = 'block';
+        this.exampleQuestions.classList.remove('hidden');
+        this.questionTab.style.display = 'none';
+        console.log('새 세션 시작:', this.sessionId);
+    }
+
+    // 현재 세션 내보내기
+    exportCurrentSession() {
+        const conversations = this.getCurrentConversations();
+        const data = {
+            session_id: this.sessionId,
+            conversations: conversations,
+            exported_at: new Date().toISOString()
+        };
+
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `chat_session_${this.sessionId.substring(8, 16)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
 }
 
 // 페이지 로드 시 챗봇 초기화
 document.addEventListener('DOMContentLoaded', () => {
-    new ChatBot();
+    const chatbot = new ChatBot();
+
+    // 전역에서 접근 가능하도록 설정 (디버깅용)
+    window.chatbot = chatbot;
+
+    // 콘솔에서 사용할 수 있는 디버깅 함수들
+    window.checkStorage = () => chatbot.checkStorageStatus();
+    window.newSession = () => chatbot.startNewSession();
+    window.exportSession = () => chatbot.exportCurrentSession();
+
+    console.log('ChatBot 초기화 완료!');
+    console.log('디버깅 명령어:');
+    console.log('- checkStorage(): 저장 상태 확인');
+    console.log('- newSession(): 새 세션 시작');
+    console.log('- exportSession(): 현재 세션 내보내기');
 });
