@@ -10,8 +10,6 @@ from src.db.vector_db.chroma_manager import ChromaDBManager
 from src.config.logger_config import Logger
 from src.model.retriever_models import *
 
-
-
 @dataclass
 class SearchResult:
     document_id: str
@@ -363,3 +361,71 @@ class BookRetriever(BaseRetriever):
             documents.append(doc)
         
         return documents
+    
+if __name__ == "__main__":
+    import time
+    print("MetadataRetriever 테스트 시작")
+    logger = Logger.get()
+    
+    # ChromaDB 연결
+    chroma_manager = ChromaDBManager(ssl=False, create_collections=False)
+    metadata_collection = chroma_manager._get_collection('book_metadata')
+    
+    # 컬렉션 정보
+    count = metadata_collection.count()
+    print(f"컬렉션 문서 수: {count}")
+    
+    # 테스트 쿼리
+    query = "파이썬 입문자용 책"
+    
+    # 임베딩 생성
+    embed_start = time.time()
+    response = requests.post("http://localhost:8000/embed-question", json={"question": query})
+    query_embeddings = response.json()["embedding"]
+    embed_time = time.time() - embed_start
+    print(f"임베딩 생성: {embed_time:.3f}초")
+    
+    # 기본 쿼리 (필터 없음)
+    query_start = time.time()
+    search_results = metadata_collection.query(
+        query_embeddings=[query_embeddings],
+        n_results=5,
+        include=['documents', 'metadatas', 'distances']
+    )
+    query_time = time.time() - query_start
+    print(f"기본 쿼리: {query_time:.3f}초")
+    
+    # 필터 쿼리 테스트
+    where_conditions = {"priceSales": {"$gte": 10000}}
+    filter_start = time.time()
+    search_results = metadata_collection.query(
+        query_embeddings=[query_embeddings],
+        n_results=15,
+        where=where_conditions,
+        include=['documents', 'metadatas', 'distances']
+    )
+    filter_time = time.time() - filter_start
+    print(f"필터 쿼리: {filter_time:.3f}초")
+    
+    # 복잡한 필터
+    and_conditions = [
+        {"priceSales": {"$gte": 10000}},
+        {"priceSales": {"$lte": 50000}},
+        {"stock": {"$gte": 1}}
+    ]
+    where_conditions = {"$and": and_conditions}
+    
+    complex_start = time.time()
+    try:
+        search_results = metadata_collection.query(
+            query_embeddings=[query_embeddings],
+            n_results=15,
+            where=where_conditions,
+            include=['documents', 'metadatas', 'distances']
+        )
+        complex_time = time.time() - complex_start
+        print(f"복잡한 필터: {complex_time:.3f}초")
+    except Exception as e:
+        print(f"복잡한 필터 실패: {e}")
+    
+    print("테스트 완료")
