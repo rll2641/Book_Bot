@@ -1,172 +1,60 @@
-from dotenv import load_dotenv
-from pathlib import Path
-import ray
-from langchain_openai import ChatOpenAI
-import traceback
-from typing import Dict
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+import uvicorn
 
-from src.db.rdb.db_pool import DBPool
-from src.graph.bookstore_graph import BookstoreGraph
-from src.graph.state.graph_state import GraphState
-from src.tools.tools import *
-from src.db.vector_db.chroma_manager import ChromaDBManager
-from src.util.custom_parser import CustomParser
+from src.service.llm_service import run_langgraph
 
-def init_worker() -> None:
-    """
-    워커 환경설정 함수
-    """
+app = FastAPI()
 
-    # 환경변수 로딩 (각 워커에서 독립적으로)
-    dotenv_path = Path("src/config/.env")
-    load_dotenv(dotenv_path=dotenv_path)
-    # 데이터베이스 연결 초기화 (각 워커에서 독립적으로)
-    DBPool()
+# 정적 파일 (CSS, JS) 서빙 - 현재 디렉토리 기준
+app.mount("/src/webapp/static", StaticFiles(directory="src/webapp/static"), name="static")
 
-@ray.remote
-class BookstoreWorker:
-    """
-    Ray Actor를 사용한 Worker 클래스
+# 템플릿 설정 - 현재 디렉토리 기준
+templates = Jinja2Templates(directory="src/webapp/templates")
 
-    Attributes:
-        llm(BaseLanguageModel): LLM 모델 객체
-        chroma_manager: Chroma 연결 및 관리 객체
-        tool_map: 사용할 Tool 정의 해놓은 Dictionary
-        graph: LangGraph 객체
-        app: LangGraph 실행 객체
-    """
+@app.get("/", response_class=HTMLResponse)
+async def read_root(request: Request):
+    return templates.TemplateResponse("index.html", {"request": request})
 
-    def __init__(self):
-        """
-        Worker 초기화 함수
-        """
 
-        init_worker()
-        # LLM 및 Chroma manager 초기화 (워커 내부에서)
-        self.llm = ChatOpenAI(model="gpt-4o", temperature=0, verbose=True)
-        self.chroma_manager = ChromaDBManager(ssl=False)
-        # Tool 생성 (워커 내부에서)
-        self.tool_map = self._create_tools()
-        # Graph 생성 (워커 내부에서)
-        self.graph = BookstoreGraph(
-            tools=self.tool_map,
-            llm=self.llm,
-            chroma_manager=self.chroma_manager
-        )
-        self.app = self.graph.compile()
+# 세션별 대화 기록 저장 (메모리)
+conversation_sessions = {}
 
-    def _create_tools(self) -> Dict:
-        """
-        Tool 생성 메서드
+from datetime import datetime
+from pydantic import BaseModel
 
-        Returns:
-            dict: 사용할 Tool 정의 해놓은 Dictionary
-        """
 
-        keyword_mapping_tool = make_sql_query_tool(llm=self.llm)
-        sql_generate_tool = make_generate_sql_tool(llm=self.llm)
+class ChatRequest(BaseModel):
+    session_id: str
+    message: str
 
-        return {
-            "KeywordMappingTool": keyword_mapping_tool,
-            "SqlGenerateTool": sql_generate_tool,
-            "RunSqlTool": run_sql_tool
-        }
-    
-    async def process_question(self, question: str) -> Dict:
-        """
-        질문 처리 메서드
 
-        Args:
-            question(str): 사용자 질문
-        
-        Returns:
-            dict: LangGraph 실행 결과 Dictionary
-                - success(bool): 성공 여부
-                - question(str): 분리된 사용자 질문
-                - result(str): 최종 실행 결과
-                - error(str): 에러 발생한 경우 Stack Trace
-        """
+@app.post("/chat")
+async def chat_endpoint(request: ChatRequest):
+    session_id = request.session_id
+    user_message = request.message
 
-        try:
-            # initial_state = create_initial_state(original_input=question)
-            initial_state = GraphState(original_input=question, question_idx=0, results_log=[], has_books=False)
-            final_state = await self.app.ainvoke(initial_state)
-            return {"success": True, "question": question, "result": final_state}
-        except Exception:
-            return {"success": False, "question": question, "error": str(traceback.format_exc())}
-        
-def main(user_input: str) -> str | None:
-    """
-    메인함수 - Ray Actor를 사용한 병렬처리
+    # 해당 세션의 대화 기록 가져오기
+    if session_id not in conversation_sessions:
+        conversation_sessions[session_id] = []
 
-    Args:
-        user_input(str): 사용자 질문
+    history = conversation_sessions[session_id]
 
-    Returns:
-        str: 재질문 할 경우, 생성된 재질문 응답
-    """
+    # LangGraph 실행 함수 호출 → 질문 처리 및 응답 생성
+    bot_response = await run_langgraph(request.message)
 
-    # Ray 초기화
-    if not ray.is_initialized():
-        ray.init()
+    # bot_response = f"세션 {session_id}에서 '{user_message}' 메시지를 받았습니다. 대화 기록: {len(history)}개"
 
-    try:
-        # 환경 설정 로딩 & 초기화
-        dotenv_path = Path("src/config/.env")
-        load_dotenv(dotenv_path=dotenv_path)
-        DBPool()
-        llm = ChatOpenAI(model="gpt-4o", temperature=0, verbose=True)
+    # 대화 기록에 저장
+    conversation_sessions[session_id].append({
+        "user": user_message,
+        "bot": bot_response,
+        "timestamp": datetime.now().isoformat()
+    })
 
-        # 재질문 여부 결정
-        decide_requestion_tool = make_decide_requestion_tool(llm=llm)
-        is_requestion = decide_requestion_tool.invoke(user_input)
-        is_requestion_dict = CustomParser.parse_json_code_block(is_requestion.text())
+    return {"response": bot_response}
 
-        if is_requestion_dict["clarification_status"] == 'CLARIFICATION_NEEDED':
-            # 재질문
-            generate_requestion = make_generate_requestion_tool(llm=llm)
-            requestion = generate_requestion.invoke(user_input)
-            requestion.pretty_print()
-
-            return CustomParser.extract_followup_response(requestion.text())
-
-        # 질문 분리
-        split_question_tool = make_split_question_tool(llm=llm)
-        split_questions = split_question_tool.invoke(user_input)
-        
-        split_questions_list = CustomParser.extract_split_question(text=split_questions.text())
-
-        # 워커 Actor들 생성
-        num_workers = min(len(split_questions_list), 4)  # 최대 4개 워커
-        workers = [BookstoreWorker.remote() for _ in range(num_workers)]
-
-        # 질문들을 워커들에 분배
-        futures = []
-        for i, question in enumerate(split_questions_list):
-            worker = workers[i % num_workers]
-            print(i, "============", question)
-            future = worker.process_question.remote(question)
-            futures.append(future)
-
-        # 결과 수집
-        results = ray.get(futures)
-
-        # 성공한 결과만 출력
-        successful_results = {r["question"]: r["result"] for r in results if r["success"]}
-        failed_results = {r["question"]: r["error"] for r in results if not r["success"]}
-
-        print("성공한 결과:")
-        print(successful_results)
-
-        if failed_results:
-            print("\n실패한 결과:")
-            print(failed_results)
-    finally:
-        ray.shutdown()
-
-# user_input = "셜록홈즈 시리즈 몇 권 있는지도 알려줘. 그리고 백엔드 관련 책도 알려줘. 그리고 우울할 때 보면 좋은 책 알려줘."
-user_input = "파이썬 입문자용 기초 프로그래밍 이해 책 검색하고 그 책 요약해줘"
-
-print("==================== START ====================")
-main(user_input)
+uvicorn.run(app, host="127.0.0.1", port=8001)
 

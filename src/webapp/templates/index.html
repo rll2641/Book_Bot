@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📚 뽀짝 서점 챗봇</title>
+    <link rel="stylesheet" href="src/webapp/static/style.css">
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <div class="bot-avatar">🤖</div>
+            <h1>📚 뽀짝 서점 도우미</h1>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <div class="welcome-message">
+                안녕하세요! 어떤 책을 찾고 계신가요? 💕
+            </div>
+        </div>
+
+        <div class="typing-indicator" id="typingIndicator">
+            <div class="typing-dots">
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            </div>
+        </div>
+
+        <div class="chat-input">
+            <input type="text" class="input-field" id="messageInput" placeholder="메시지를 입력하세요... ✨" maxlength="500">
+            <button class="send-button" id="sendButton">💌</button>
+        </div>
+    </div>
+
+    <script src="src/webapp/static/script.js"></script>
+</body>
+</html>

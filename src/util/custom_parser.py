@@ -82,4 +82,14 @@ class CustomParser(PlanOutputParser):
         if idx == -1:
             raise ValueError("해당 문자열에 '재질문 응답:'이 포함되어 있지 않습니다.")
         return text[idx + len(marker):].strip()
+    
+    @classmethod
+    def extract_and_join_all_content_fields(cls, text: str) -> str:
+        """
+        텍스트 내에 있는 AIMessage(content='...') 또는 content="..." 형태의 모든 content 값을 추출하고,
+        두 줄 개행(\n\n)으로 연결된 하나의 문자열로 반환합니다.
+        """
+        matches = re.findall(r"content\s*=\s*(['\"])(.*?)\1", text, re.DOTALL)
+        contents = [match[1] for match in matches]
+        return "\n\n".join(contents)
 
