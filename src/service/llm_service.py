@@ -13,7 +13,7 @@ from src.db.vector_db.chroma_manager import ChromaDBManager
 from src.util.custom_parser import CustomParser
 
 
-GPT_VERSION = "gpt-4o"
+GPT_VERSION = "gpt-4o-mini"
 
 def init_worker() -> None:
     """
