@@ -128,12 +128,7 @@ async def run_langgraph(user_input: str) -> str:
         is_requestion_dict = CustomParser.parse_json_code_block(is_requestion.text())
 
         if is_requestion_dict["clarification_status"] == 'CLARIFICATION_NEEDED':
-            # 재질문
-            generate_requestion = make_generate_requestion_tool(llm=llm)
-            requestion = generate_requestion.invoke(user_input)
-            requestion.pretty_print()
-
-            return CustomParser.extract_followup_response(requestion.text())
+            return is_requestion_dict["response"]
 
         # 질문 분리
         split_question_tool = make_split_question_tool(llm=llm)
