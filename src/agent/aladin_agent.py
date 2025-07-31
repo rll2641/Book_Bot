@@ -31,11 +31,6 @@ class AladinAgent:
 
         self.llm = llm
         
-        self.memory = ConversationBufferMemory(
-            memory_key="chat_history",
-            return_messages=True
-        )
-        
         self.api_manager = AladinAPIManager()
         
         self.tools = self._initial_tools()
@@ -52,9 +47,8 @@ class AladinAgent:
         self.agent_executor = AgentExecutor(
             agent=self.agent,
             tools=self.tools,
-            memory=self.memory,
             verbose=True,
-            max_iterations=3
+            max_iterations=1
         )
     
     def _initial_tools(self) -> List[BaseTool]:
@@ -94,9 +88,7 @@ class AladinAgent:
             return {
                 "success": True,
                 "query": user_query,
-                "response": result["output"],
-                "source": "aladin_api",
-                "chat_history": self.memory.chat_memory.messages
+                "response": result["output"]
             }
             
         except Exception as e:
@@ -104,24 +96,6 @@ class AladinAgent:
                 "success": False,
                 "query": user_query,
                 "error": str(e),
-                "response": "죄송합니다. 알라딘 API 검색 중 오류가 발생했습니다. 다시 시도해주세요.",
-                "source": "aladin_api"
+                "response": "죄송합니다. 알라딘 API 검색 중 오류가 발생했습니다. 다시 시도해주세요."
             }
-    
-    def clear_memory(self):
-        """
-        메모리 초기화 함수
-        """
-
-        self.memory.clear()
-    
-    def get_chat_history(self) -> list:
-        """
-        LLM 과 채팅 기록 조회하는 함수
-
-        Returns:
-            list: 채팅 기록
-        """
-
-        return self.memory.chat_memory.messages
             

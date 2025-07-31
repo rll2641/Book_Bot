@@ -2,6 +2,7 @@ from dotenv import load_dotenv
 from pathlib import Path
 import ray
 from langchain_openai import ChatOpenAI
+from langchain_teddynote import logging
 import traceback
 from typing import Dict
 
@@ -18,7 +19,7 @@ def init_worker() -> None:
     """
 
     # 환경변수 로딩 (각 워커에서 독립적으로)
-    dotenv_path = Path("src/config/.env")
+    dotenv_path = Path("config/.env")
     load_dotenv(dotenv_path=dotenv_path)
     # 데이터베이스 연결 초기화 (각 워커에서 독립적으로)
     DBPool()
@@ -40,10 +41,10 @@ class BookstoreWorker:
         """
         Worker 초기화 함수
         """
-
+        
         init_worker()
         # LLM 및 Chroma manager 초기화 (워커 내부에서)
-        self.llm = ChatOpenAI(model="gpt-4o", temperature=0, verbose=True)
+        self.llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, verbose=True)
         self.chroma_manager = ChromaDBManager(ssl=False)
         # Tool 생성 (워커 내부에서)
         self.tool_map = self._create_tools()
@@ -110,12 +111,14 @@ def main(user_input: str) -> str | None:
     if not ray.is_initialized():
         ray.init()
 
+    logging.langsmith("chatbot")
+    
     try:
         # 환경 설정 로딩 & 초기화
-        dotenv_path = Path("src/config/.env")
+        dotenv_path = Path("config/.env")
         load_dotenv(dotenv_path=dotenv_path)
         DBPool()
-        llm = ChatOpenAI(model="gpt-4o", temperature=0, verbose=True)
+        llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, verbose=True)
 
         # 재질문 여부 결정
         decide_requestion_tool = make_decide_requestion_tool(llm=llm)
@@ -165,8 +168,7 @@ def main(user_input: str) -> str | None:
         ray.shutdown()
 
 # user_input = "셜록홈즈 시리즈 몇 권 있는지도 알려줘. 그리고 백엔드 관련 책도 알려줘. 그리고 우울할 때 보면 좋은 책 알려줘."
-user_input = "파이썬 입문자용 기초 프로그래밍 이해 책 검색하고 그 책 요약해줘"
+user_input = "2022년 이후 출간하고 2만원이 넘는 파이썬 입문자용 책이 있어?"
 
 print("==================== START ====================")
 main(user_input)
-
