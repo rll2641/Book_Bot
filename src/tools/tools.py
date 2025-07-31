@@ -279,3 +279,14 @@ def run_sql_tool(sql_query: str) -> str:
         return "No DB connection"
 
 
+def preprocess_user_input(user_input: str) -> dict:
+    bad_words = ["씨발", "ㅅㅂ", "좆", "fuck", "shit"]
+    is_abusive = any(word in user_input.lower() for word in bad_words)
+    book_keywords = ["책", "도서", "추천", "작가", "출판", "요약", "줄거리", "스토리"]
+    is_off_topic = not any(kw in user_input for kw in book_keywords)
+    return {
+        "is_abusive": is_abusive,
+        "is_off_topic": is_off_topic,
+        "is_spam": False  # 추후 구현 (ex. Redis로 최근 질문 캐시)
+}
+

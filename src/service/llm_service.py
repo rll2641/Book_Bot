@@ -111,6 +111,12 @@ async def run_langgraph(user_input: str) -> str:
         str: 재질문 할 경우, 생성된 재질문 응답
     """
 
+    flags = preprocess_user_input(user_input)
+    if flags["is_abusive"]:
+        return "부적절한 표현이 감지되었습니다. 도서 관련 질문으로 부탁드려요!"
+    if flags["is_off_topic"]:
+        return "저는 책과 관련된 주제에 대해서만 답변할 수 있어요.\n도서 추천이나 작가, 출판 관련 질문을 해주세요!"
+
     # Ray 초기화
     if not ray.is_initialized():
         ray.init()
