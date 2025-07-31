@@ -32,16 +32,15 @@ class ChatBot {
         const message = this.messageInput.value.trim();
         if (!message) return;
 
-        // 사용자 메시지 추가
         this.addMessage(message, 'user');
         this.messageInput.value = '';
 
-        // 봇 응답 준비
         this.showTypingIndicator();
-        setTimeout(() => {
+
+        // setTimeout 제거하고 서버 응답이 올 때까지 계속 표시
+        this.addBotResponse(message).finally(() => {
             this.hideTypingIndicator();
-            this.addBotResponse(message);
-        }, 1000 + Math.random() * 1000); // 1-2초 랜덤 딜레이
+        });
     }
 
     addMessage(text, sender) {
@@ -54,7 +53,7 @@ class ChatBot {
 
         const bubble = document.createElement('div');
         bubble.className = 'message-bubble';
-        bubble.textContent = text;
+        bubble.innerHTML = text;
 
         if (sender === 'user') {
             messageDiv.appendChild(bubble);

@@ -3,6 +3,8 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import uvicorn
+from markdown import markdown
+from markupsafe import Markup
 
 from src.service.llm_service import run_langgraph
 
@@ -53,8 +55,12 @@ async def chat_endpoint(request: ChatRequest):
         "bot": bot_response,
         "timestamp": datetime.now().isoformat()
     })
+    bot_response = bot_response.replace('\\n', '<br>')
+    book_info_html_format = markdown(bot_response, extensions=['nl2br'])
+    # book_info_html_format = book_info_html.replace('\n', '<br>')
+    print(book_info_html_format)
 
-    return {"response": bot_response}
+    return {"response": book_info_html_format}
 
 uvicorn.run(app, host="127.0.0.1", port=8001)
 
